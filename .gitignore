@@ -1,4 +1,5 @@
 # Built application files
+*.apk
 *.ap_
 *.aab
 
@@ -47,3 +48,10 @@ captures/
 
 # Google Services (e.g. APIs or Firebase)
 google-services.json
+
+# OS and legacy IDE metadata
+.DS_Store
+Thumbs.db
+.project
+.classpath
+.settings/
