@@ -11,6 +11,8 @@ import android.graphics.Canvas;
 import android.graphics.ImageDecoder;
 import android.graphics.Matrix;
 import android.graphics.Paint;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffXfermode;
 import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.Icon;
@@ -42,10 +44,12 @@ public class IconCustomizationActivity extends BaseActivity {
     private static final String NAME_KEY = "custom_desktop_name";
     private static final String ROTATION_KEY = "custom_desktop_rotation";
     private static final String FIT_KEY = "custom_desktop_fit";
+    private static final String ROUNDED_KEY = "custom_desktop_rounded";
     private Bitmap source, preview;
     private ImageView image;
     private EditText name;
     private CheckBox fit;
+    private CheckBox rounded;
     private TextView status;
     private int rotation, generation;
     private boolean loading;
@@ -65,11 +69,14 @@ public class IconCustomizationActivity extends BaseActivity {
         image = findViewById(R.id.custom_icon_preview);
         name = findViewById(R.id.custom_icon_name);
         fit = findViewById(R.id.custom_icon_fit);
+        rounded = findViewById(R.id.custom_icon_rounded);
         status = findViewById(R.id.custom_icon_status);
         name.setText(preferences.getString(NAME_KEY, getString(R.string.app_name)));
         rotation = Math.floorMod(preferences.getInt(ROTATION_KEY, 0), 4);
         fit.setChecked(preferences.getBoolean(FIT_KEY, false));
+        rounded.setChecked(preferences.getBoolean(ROUNDED_KEY, true));
         fit.setOnCheckedChangeListener((button, checked) -> render());
+        rounded.setOnCheckedChangeListener((button, checked) -> render());
         source = defaultImage();
         render();
         findViewById(R.id.custom_icon_choose).setOnClickListener(v -> {
@@ -82,7 +89,7 @@ public class IconCustomizationActivity extends BaseActivity {
             generation++;
             new AtomicFile(imageFile()).delete();
             replaceSource(defaultImage());
-            rotation = 0; fit.setChecked(false);
+            rotation = 0; fit.setChecked(false); rounded.setChecked(true);
             name.setText(getString(R.string.app_name));
             loading = false; render(); updateButtons();
             status.setText("预览已恢复默认。若要更新已添加的桌面入口，请点击“更新桌面图标”。");
@@ -93,6 +100,8 @@ public class IconCustomizationActivity extends BaseActivity {
 
     private File imageFile() { return new File(getFilesDir(), "custom_desktop_source.png"); }
     private Bitmap defaultImage() {
+        Bitmap photo = BitmapFactory.decodeResource(getResources(), R.drawable.app_icon_photo);
+        if (photo != null) return photo;
         Bitmap bitmap = Bitmap.createBitmap(512, 512, Bitmap.Config.ARGB_8888);
         Drawable drawable = getApplicationInfo().loadIcon(getPackageManager());
         drawable.setBounds(0, 0, 512, 512); drawable.draw(new Canvas(bitmap));
@@ -116,6 +125,22 @@ public class IconCustomizationActivity extends BaseActivity {
         float width = rotated.getWidth() * scale, height = rotated.getHeight() * scale;
         new Canvas(result).drawBitmap(rotated, null, new RectF((512 - width) / 2,
                 (512 - height) / 2, (512 + width) / 2, (512 + height) / 2), new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG));
+        if (rounded.isChecked()) {
+            Bitmap masked = Bitmap.createBitmap(512, 512, Bitmap.Config.ARGB_8888);
+            Canvas canvas = new Canvas(masked);
+            RectF bounds = fit.isChecked()
+                    ? new RectF((512 - width) / 2, (512 - height) / 2, (512 + width) / 2, (512 + height) / 2)
+                    : new RectF(0, 0, 512, 512);
+            float radius = Math.min(bounds.width(), bounds.height()) * 0.22f;
+            Paint mask = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+            mask.setColor(android.graphics.Color.WHITE);
+            canvas.drawRoundRect(bounds, radius, radius, mask);
+            mask.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SRC_IN));
+            canvas.drawBitmap(result, 0, 0, mask);
+            mask.setXfermode(null);
+            result.recycle();
+            result = masked;
+        }
         image.setImageBitmap(result);
         Bitmap old = preview; preview = result;
         if (old != null && old != source) old.recycle();
@@ -211,6 +236,7 @@ public class IconCustomizationActivity extends BaseActivity {
         findViewById(R.id.custom_icon_rotate).setEnabled(!loading);
         findViewById(R.id.custom_icon_reset).setEnabled(!loading);
         fit.setEnabled(!loading);
+        rounded.setEnabled(!loading);
         findViewById(R.id.custom_icon_add).setEnabled(!loading && (supported || hasPinnedEntry()));
         ((Button) findViewById(R.id.custom_icon_add)).setText(hasPinnedEntry() ? "更新桌面图标" : "添加到桌面");
         if (!supported && !hasPinnedEntry()) status.setText("当前桌面不支持应用内添加快捷入口，可更换支持此功能的桌面后使用。");
@@ -241,7 +267,8 @@ public class IconCustomizationActivity extends BaseActivity {
     }
     private void persistOptions() {
         if (preferences != null && name != null) preferences.edit().putString(NAME_KEY, name.getText().toString())
-                .putInt(ROTATION_KEY, rotation).putBoolean(FIT_KEY, fit.isChecked()).apply();
+                .putInt(ROTATION_KEY, rotation).putBoolean(FIT_KEY, fit.isChecked())
+                .putBoolean(ROUNDED_KEY, rounded.isChecked()).apply();
     }
     @Override protected void onResume() { super.onResume(); if (shortcuts != null) updateButtons(); }
     @Override protected void onPause() { persistOptions(); super.onPause(); }

@@ -14,6 +14,8 @@
             android:layout_height="48dp" android:text="旋转90度" />
         <CheckBox android:id="@+id/custom_icon_fit" android:layout_width="match_parent"
             android:layout_height="48dp" android:text="保留完整图片（取消则居中裁成正方形）" />
+        <CheckBox android:id="@+id/custom_icon_rounded" android:layout_width="match_parent"
+            android:layout_height="48dp" android:checked="true" android:text="圆角图标（关闭后保留直角）" />
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
             android:text="桌面名称" android:labelFor="@id/custom_icon_name" />
         <EditText android:id="@+id/custom_icon_name" android:layout_width="match_parent"
