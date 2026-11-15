@@ -1,7 +1,11 @@
 package com.zcshou.gogogo;
 
 import android.os.Bundle;
+import android.graphics.Point;
 import android.view.MenuItem;
+import android.view.View;
+import android.widget.Button;
+import android.widget.FrameLayout;
 import android.widget.CheckBox;
 import android.widget.TextView;
 import androidx.appcompat.app.AlertDialog;
@@ -34,6 +38,9 @@ public class RouteEditorActivity extends BaseActivity {
     protected boolean mapReady;
     private CheckBox closed;
     private double altitude;
+    private RouteDrawingView drawing;
+    private boolean drawingMode = true;
+    private boolean strokeLimitReported;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -75,11 +82,50 @@ public class RouteEditorActivity extends BaseActivity {
         });
         findViewById(R.id.editor_cancel).setOnClickListener(v -> onBackPressed());
         findViewById(R.id.editor_save).setOnClickListener(v -> confirmRoute());
+        if (source == RoutePlan.Source.FREEHAND) setupDrawing(state);
         render();
     }
 
+    private void setupDrawing(Bundle state) {
+        ((TextView) findViewById(R.id.editor_hint)).setText("单指在地图上画线；绘制时地图锁定。点“移动地图”可缩放拖动，再点“继续画线”。多笔按先后连接，撤销会删除整笔。");
+        drawing = new RouteDrawingView(this, new RouteDrawingView.Listener() {
+            @Override public void begin(float x, float y) {
+                draft.beginStroke(); strokeLimitReported = false; sample(x, y);
+            }
+            @Override public void sample(float x, float y) {
+                if (!mapReady || strokeLimitReported) return;
+                LatLng point = map.getProjection().fromScreenLocation(new Point(Math.round(x), Math.round(y)));
+                if (point == null) return;
+                try {
+                    double[] wgs = MapUtils.bd2wgs(point.longitude, point.latitude);
+                    draft.add(new RoutePoint(wgs[1], wgs[0], altitude));
+                    updateSummary();
+                } catch (IllegalArgumentException e) {
+                    strokeLimitReported = true; GoUtils.DisplayToast(RouteEditorActivity.this, e.getMessage());
+                }
+            }
+            @Override public void end() { draft.endStroke(); render(); }
+            @Override public void cancel() { draft.cancelStroke(); render(); }
+        });
+        ((FrameLayout) findViewById(R.id.editor_map_container)).addView(drawing,
+                new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        drawingMode = state == null || state.getBoolean("drawing_mode", true);
+        Button gesture = findViewById(R.id.editor_gesture);
+        gesture.setVisibility(View.VISIBLE);
+        gesture.setOnClickListener(v -> { drawing.cancelStroke(); drawingMode = !drawingMode; updateDrawingMode(); });
+        updateDrawingMode();
+    }
+
+    private void updateDrawingMode() {
+        drawing.setVisibility(drawingMode ? View.VISIBLE : View.GONE);
+        map.getUiSettings().setScrollGesturesEnabled(!drawingMode);
+        map.getUiSettings().setZoomGesturesEnabled(!drawingMode);
+        map.getUiSettings().setDoubleClickZoomEnabled(!drawingMode);
+        ((Button) findViewById(R.id.editor_gesture)).setText(drawingMode ? "移动地图" : "继续画线");
+    }
+
     protected void addMapPoint(LatLng point) {
-        if (!mapReady) return;
+        if (!mapReady || source == RoutePlan.Source.FREEHAND) return;
         try {
             double[] wgs = MapUtils.bd2wgs(point.longitude, point.latitude);
             draft.add(new RoutePoint(wgs[1], wgs[0], altitude));
@@ -88,8 +134,7 @@ public class RouteEditorActivity extends BaseActivity {
     }
 
     protected void render() {
-        ((TextView) findViewById(R.id.editor_summary)).setText(String.format(Locale.CHINA,
-                "%d 个轨迹点 · %.1f 米（未保存）", draft.size(), draft.lengthMeters()));
+        updateSummary();
         findViewById(R.id.editor_undo).setEnabled(draft.size() > 0);
         findViewById(R.id.editor_save).setEnabled(draft.size() >= 2);
         if (!mapReady) return;
@@ -104,6 +149,11 @@ public class RouteEditorActivity extends BaseActivity {
             map.addOverlay(new CircleOptions().center(positions.get(0)).radius(2).fillColor(0xff22aa44));
             map.addOverlay(new CircleOptions().center(positions.get(positions.size() - 1)).radius(2).fillColor(0xffdd5533));
         }
+    }
+
+    private void updateSummary() {
+        ((TextView) findViewById(R.id.editor_summary)).setText(String.format(Locale.CHINA,
+                "%d 个轨迹点 · %.1f 米（未保存）", draft.size(), draft.lengthMeters()));
     }
 
     static LatLng toMap(RoutePoint point) {
@@ -134,6 +184,7 @@ public class RouteEditorActivity extends BaseActivity {
         state.putDoubleArray("points", draft.coordinates());
         state.putIntArray("undo", draft.undoStarts());
         state.putBoolean("closed", closed.isChecked());
+        state.putBoolean("drawing_mode", drawingMode);
         state.putDouble("center_lat", map.getMapStatus().target.latitude);
         state.putDouble("center_lon", map.getMapStatus().target.longitude);
         state.putFloat("zoom", map.getMapStatus().zoom);
