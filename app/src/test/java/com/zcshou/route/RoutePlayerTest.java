@@ -144,6 +144,71 @@ public class RoutePlayerTest {
         }
     }
 
+    @Test public void changingSpeedKeepsProgressAndAppliesOnlyToFutureMovement() {
+        RoutePlayer player = straight(100, 2);
+        player.advance(5);
+        RoutePoint before = player.snapshot().position;
+        player.setSpeed(4);
+        assertSame(before, player.snapshot().position);
+        assertEquals(10, player.snapshot().traveledMeters, 0.001);
+        player.advance(5);
+        assertEquals(30, player.snapshot().traveledMeters, 0.001);
+        assertEquals(4, player.snapshot().speedMetersPerSecond, 0);
+        assertEquals(RoutePlayer.State.RUNNING, player.snapshot().state);
+    }
+
+    @Test public void changingSpeedWhilePausedKeepsStationaryUntilResume() {
+        RoutePlayer player = straight(100, 2);
+        player.advance(5);
+        player.pause();
+        RoutePoint paused = player.snapshot().position;
+        player.setSpeed(5);
+        player.advance(100);
+        assertSame(paused, player.snapshot().position);
+        assertEquals(RoutePlayer.State.PAUSED, player.snapshot().state);
+        assertEquals(0, player.snapshot().speedMetersPerSecond, 0);
+        player.resume();
+        player.advance(2);
+        assertEquals(20, player.snapshot().traveledMeters, 0.001);
+        assertEquals(5, player.snapshot().speedMetersPerSecond, 0);
+    }
+
+    @Test public void invalidSpeedChangeDoesNotAffectRunningRoute() {
+        RoutePlayer player = straight(100, 2);
+        for (double invalid : new double[]{0, -1, Double.NaN, Double.POSITIVE_INFINITY}) {
+            assertThrows(IllegalArgumentException.class, () -> player.setSpeed(invalid));
+        }
+        player.advance(5);
+        assertEquals(10, player.snapshot().traveledMeters, 0.001);
+        assertEquals(2, player.snapshot().speedMetersPerSecond, 0);
+    }
+
+    @Test public void changingSpeedDoesNotRestartCompletedOrStoppedRoute() {
+        RoutePlayer player = straight(10, 2);
+        player.advance(10);
+        RoutePoint end = player.snapshot().position;
+        player.setSpeed(5);
+        player.advance(5);
+        assertSame(end, player.snapshot().position);
+        assertEquals(RoutePlayer.State.COMPLETED, player.snapshot().state);
+        assertEquals(0, player.snapshot().speedMetersPerSecond, 0);
+        player.stop();
+        player.setSpeed(1);
+        player.advance(5);
+        assertEquals(RoutePlayer.State.STOPPED, player.snapshot().state);
+        assertSame(end, player.snapshot().position);
+    }
+
+    @Test public void speedChangeStillClampsExactlyAtEndpoint() {
+        RoutePlayer player = straight(100, 1);
+        player.advance(10);
+        player.setSpeed(100);
+        player.advance(5);
+        assertEquals(RoutePlayer.State.COMPLETED, player.snapshot().state);
+        assertEquals(100, player.snapshot().traveledMeters, 0.001);
+        assertEquals(0, player.snapshot().speedMetersPerSecond, 0);
+    }
+
     @Test public void demoStartsAtCurrentPositionAndReturnsToIt() {
         List<RoutePoint> demo = DemoRoute.around(origin);
         assertSame(origin, demo.get(0));

@@ -138,7 +138,12 @@
     <string name="update_time">更新时间：</string>
     <string name="update_commit">提交信息：</string>
     <string name="route_title">自动移动</string>
-    <string name="route_demo_description">示例轨迹：从当前模拟位置出发，向东、北、西各走约 40 米，再回到起点，速度为 1.2 米/秒。走完停留在终点。轨迹编辑将在下一步加入。</string>
+    <string name="route_demo_description">示例轨迹约160米，走完停留在终点。下面四种方式均用于设置速度；输入的距离和用时不会改变轨迹长度。</string>
+    <string name="route_speed_mode">速度输入方式</string>
+    <string name="route_speed_total_minutes">总用时（分钟，可带小数）</string>
+    <string name="route_speed_pace_seconds">每公里配速：秒（0～59，可带小数）</string>
+    <string name="route_speed_apply">应用并保存速度</string>
+    <string name="route_speed_applied">目标速度：%1$.3f m/s · %2$.2f 公里/小时</string>
     <string name="route_start_demo">开始示例轨迹</string>
     <string name="route_pause">暂停</string>
     <string name="route_resume">继续</string>

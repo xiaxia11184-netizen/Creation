@@ -91,6 +91,14 @@ public final class RoutePlayer {
         state = State.COMPLETED;
     }
 
+    /** Changes speed without resetting position, progress, or playback state. */
+    public void setSpeed(double metersPerSecond) {
+        if (!Double.isFinite(metersPerSecond) || metersPerSecond <= 0) {
+            throw new IllegalArgumentException("Speed must be finite and positive");
+        }
+        speed = metersPerSecond;
+    }
+
     public void pause() {
         if (state == State.RUNNING) state = State.PAUSED;
     }

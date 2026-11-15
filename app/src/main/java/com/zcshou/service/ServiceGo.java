@@ -10,6 +10,7 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.SharedPreferences;
 import android.location.Criteria;
 import android.location.Location;
 import android.location.LocationManager;
@@ -24,6 +25,7 @@ import android.os.SystemClock;
 
 import androidx.core.app.NotificationCompat;
 import androidx.annotation.MainThread;
+import androidx.preference.PreferenceManager;
 
 import com.elvishew.xlog.XLog;
 import com.zcshou.gogogo.MainActivity;
@@ -32,6 +34,7 @@ import com.zcshou.joystick.JoyStick;
 import com.zcshou.route.DemoRoute;
 import com.zcshou.route.RoutePlayer;
 import com.zcshou.route.RoutePoint;
+import com.zcshou.route.RouteSpeed;
 
 import java.util.List;
 
@@ -53,6 +56,9 @@ public class ServiceGo extends Service {
     private final RoutePlayer mRoutePlayer = new RoutePlayer();
     private long mLastRouteTime;
     private boolean mRouteOwnsLocation;
+    private boolean mRouteControlsVisible;
+    private SharedPreferences mRoutePreferences;
+    private RouteSpeed.Setting mRouteSpeedSetting;
     private final Runnable mLocationTick = new Runnable() {
         @Override
         public void run() {
@@ -84,6 +90,13 @@ public class ServiceGo extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
+
+        mRoutePreferences = PreferenceManager.getDefaultSharedPreferences(this);
+        mRouteSpeedSetting = RouteSpeed.restore(
+                mRoutePreferences.getString(RouteSpeed.MODE_KEY, null),
+                mRoutePreferences.getString(RouteSpeed.FIRST_KEY, null),
+                mRoutePreferences.getString(RouteSpeed.SECOND_KEY, null),
+                mRoutePreferences.getString(RouteSpeed.PREFERENCE_KEY, null));
 
         mLocManager = (LocationManager) this.getSystemService(Context.LOCATION_SERVICE);
 
@@ -221,7 +234,7 @@ public class ServiceGo extends Service {
         mRouteOwnsLocation = false;
         mSpeed = 0;
         mJoyStick.setCurrentPosition(mCurLng, mCurLat, mCurAlt);
-        mJoyStick.show();
+        if (!mRouteControlsVisible) mJoyStick.show();
     }
 
     private void stopRoute() {
@@ -342,7 +355,7 @@ public class ServiceGo extends Service {
             String action = intent.getAction();
             if (action != null) {
                 if (action.equals(SERVICE_GO_NOTE_ACTION_JOYSTICK_SHOW)) {
-                    if (!mRouteOwnsLocation) mJoyStick.show();
+                    if (!mRouteOwnsLocation && !mRouteControlsVisible) mJoyStick.show();
                 }
 
                 if (action.equals(SERVICE_GO_NOTE_ACTION_JOYSTICK_HIDE)) {
@@ -366,7 +379,11 @@ public class ServiceGo extends Service {
 
         /** WGS84 route, speed in m/s. Future editors/importers plug in here. Main-thread API. */
         public void startRoute(List<RoutePoint> points, double metersPerSecond) {
+            RouteSpeed.validate(metersPerSecond);
             mRoutePlayer.start(points, metersPerSecond);
+            if (Double.compare(metersPerSecond, mRouteSpeedSetting.metersPerSecond) != 0) {
+                saveRouteSpeed(RouteSpeed.inMode(RouteSpeed.Mode.METERS_PER_SECOND, metersPerSecond));
+            }
             mRouteOwnsLocation = true;
             mJoyStick.stopMotion();
             mJoyStick.hide();
@@ -377,7 +394,46 @@ public class ServiceGo extends Service {
         }
 
         public void startDemoRoute() {
-            startRoute(DemoRoute.around(new RoutePoint(mCurLat, mCurLng, mCurAlt)), 1.2);
+            startRoute(DemoRoute.around(new RoutePoint(mCurLat, mCurLng, mCurAlt)), mRouteSpeedSetting.metersPerSecond);
+        }
+
+        public RouteSpeed.Setting getRouteSpeedSetting() {
+            return mRouteSpeedSetting;
+        }
+
+        public void setRouteControlsVisible(boolean visible) {
+            mRouteControlsVisible = visible;
+            if (visible) {
+                mJoyStick.stopMotion();
+                if (!mRouteOwnsLocation) mSpeed = 0;
+                mJoyStick.hide();
+            } else if (!mRouteOwnsLocation) {
+                mJoyStick.setCurrentPosition(mCurLng, mCurLat, mCurAlt);
+                mJoyStick.show();
+            }
+        }
+
+        public void setRouteSpeed(RouteSpeed.Setting setting) {
+            double metersPerSecond = setting.metersPerSecond;
+            RouteSpeed.validate(metersPerSecond);
+            // Settle elapsed movement at the OLD speed before applying the new one.
+            if (mRouteOwnsLocation) updateRoute();
+            mRoutePlayer.setSpeed(metersPerSecond);
+            saveRouteSpeed(setting);
+            if (mRouteOwnsLocation) {
+                applyRoutePosition();
+                setLocationNetwork();
+                setLocationGPS();
+            }
+        }
+
+        private void saveRouteSpeed(RouteSpeed.Setting setting) {
+            mRouteSpeedSetting = setting;
+            mRoutePreferences.edit().putString(RouteSpeed.PREFERENCE_KEY,
+                    Double.toString(setting.metersPerSecond))
+                    .putString(RouteSpeed.MODE_KEY, setting.mode.name())
+                    .putString(RouteSpeed.FIRST_KEY, setting.first)
+                    .putString(RouteSpeed.SECOND_KEY, setting.second).apply();
         }
 
         public void pauseRoute() {

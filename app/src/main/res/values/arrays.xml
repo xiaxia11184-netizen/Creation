@@ -18,4 +18,22 @@
         <item>2</item>
     </string-array>
 
+    <string-array name="route_speed_modes">
+        <item>总公里数和用时</item>
+        <item>平均配速</item>
+        <item>m/s（米/秒）</item>
+        <item>公里/小时</item>
+    </string-array>
+    <string-array name="route_speed_first_labels">
+        <item>总距离（公里）</item>
+        <item>每公里配速：分钟（整数）</item>
+        <item>速度（米/秒）</item>
+        <item>速度（公里/小时）</item>
+    </string-array>
+    <string-array name="route_speed_errors">
+        <item>距离和用时必须大于0；换算速度须在0.1～100 m/s之间</item>
+        <item>分钟为非负整数、秒数须小于60，配速须大于0；换算速度须在0.1～100 m/s之间</item>
+        <item>请输入0.1～100之间的速度</item>
+        <item>请输入0.36～360之间的速度</item>
+    </string-array>
 </resources>

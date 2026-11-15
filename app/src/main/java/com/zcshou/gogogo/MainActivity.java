@@ -31,6 +31,7 @@ import android.view.MenuItem;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ImageButton;
@@ -95,6 +96,7 @@ import java.util.Map;
 
 import com.zcshou.service.ServiceGo;
 import com.zcshou.route.RoutePlayer;
+import com.zcshou.route.RouteSpeed;
 import com.zcshou.database.DataBaseHistoryLocation;
 import com.zcshou.database.DataBaseHistorySearch;
 import com.zcshou.utils.ShareUtils;
@@ -408,6 +410,9 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
         if (mRouteDialog != null && mRouteDialog.isShowing()) return;
         View controls = getLayoutInflater().inflate(R.layout.route_controls, null);
         TextView status = controls.findViewById(R.id.route_status);
+        TextView appliedSpeed = controls.findViewById(R.id.route_speed_applied);
+        Button applySpeed = controls.findViewById(R.id.route_speed_apply);
+        RouteSpeedControls speedControls = new RouteSpeedControls(controls, mServiceBinder.getRouteSpeedSetting());
         Button start = controls.findViewById(R.id.route_start);
         Button pauseResume = controls.findViewById(R.id.route_pause_resume);
         Button stop = controls.findViewById(R.id.route_stop);
@@ -422,12 +427,16 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
             @Override
             public void run() {
                 boolean connected = isMockServStart && mServiceBinder != null;
+                speedControls.setEnabled(connected);
+                applySpeed.setEnabled(connected);
                 if (!connected) {
                     status.setText(R.string.route_service_unavailable);
                     start.setEnabled(false);
                     pauseResume.setEnabled(false);
                     stop.setEnabled(false);
                 } else {
+                    double targetSpeed = mServiceBinder.getRouteSpeedSetting().metersPerSecond;
+                    appliedSpeed.setText(getString(R.string.route_speed_applied, targetSpeed, targetSpeed * 3.6));
                     RoutePlayer.Snapshot snapshot = mServiceBinder.getRouteSnapshot();
                     int stateText;
                     switch (snapshot.state) {
@@ -450,8 +459,9 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
                 handler.postDelayed(this, 500);
             }
         };
+        applySpeed.setOnClickListener(v -> applyRouteSpeed(speedControls, controls));
         start.setOnClickListener(v -> {
-            if (mServiceBinder != null) mServiceBinder.startDemoRoute();
+            if (applyRouteSpeed(speedControls, controls)) mServiceBinder.startDemoRoute();
         });
         pauseResume.setOnClickListener(v -> {
             if (mServiceBinder == null) return;
@@ -466,10 +476,25 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
         });
         dialog.setOnDismissListener(d -> {
             handler.removeCallbacksAndMessages(null);
+            if (mServiceBinder != null) mServiceBinder.setRouteControlsVisible(false);
             mRouteDialog = null;
         });
         dialog.show();
+        mServiceBinder.setRouteControlsVisible(true);
         refresh.run();
+    }
+
+    private boolean applyRouteSpeed(RouteSpeedControls controls, View root) {
+        if (mServiceBinder == null) {
+            GoUtils.DisplayToast(this, getString(R.string.route_service_unavailable));
+            return false;
+        }
+        RouteSpeed.Setting setting = controls.read();
+        if (setting == null) return false;
+        mServiceBinder.setRouteSpeed(setting);
+        InputMethodManager keyboard = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+        if (keyboard != null) keyboard.hideSoftInputFromWindow(root.getWindowToken(), 0);
+        return true;
     }
 
     @Override

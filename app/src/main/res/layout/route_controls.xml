@@ -1,14 +1,58 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content">
+<LinearLayout
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
+    android:focusableInTouchMode="true"
     android:padding="20dp">
 
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="@string/route_demo_description" />
+
+    <Spinner
+        android:id="@+id/route_speed_mode"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:contentDescription="@string/route_speed_mode" />
+
+    <TextView
+        android:id="@+id/route_speed_first_label"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:labelFor="@id/route_speed_first" />
+    <EditText
+        android:id="@+id/route_speed_first"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:inputType="numberDecimal"
+        android:singleLine="true"
+        android:selectAllOnFocus="true" />
+    <TextView
+        android:id="@+id/route_speed_second_label"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:labelFor="@id/route_speed_second" />
+    <EditText
+        android:id="@+id/route_speed_second"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:inputType="numberDecimal"
+        android:singleLine="true"
+        android:selectAllOnFocus="true" />
+    <TextView
+        android:id="@+id/route_speed_applied"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+    <Button
+        android:id="@+id/route_speed_apply"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/route_speed_apply" />
 
     <TextView
         android:id="@+id/route_status"
@@ -36,3 +80,4 @@
         android:layout_height="wrap_content"
         android:text="@string/route_stop" />
 </LinearLayout>
+</ScrollView>
