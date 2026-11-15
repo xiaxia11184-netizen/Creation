@@ -591,7 +591,7 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
         if (buttonLayout.bottomMargin != margin) { buttonLayout.bottomMargin = margin; mButtonStart.setLayoutParams(buttonLayout); }
         if (!visible) { mRouteOverlay.clear(); return; }
         RoutePlayer.Snapshot snapshot = mServiceBinder.getRouteSnapshot();
-        boolean fresh = mRouteOverlay.update(points, mServiceBinder.getLapSegments(), snapshot);
+        mRouteOverlay.update(points, mServiceBinder.getLapSegments(), snapshot);
         boolean active = snapshot.state == RoutePlayer.State.RUNNING || snapshot.state == RoutePlayer.State.PAUSED;
         ((Button) findViewById(R.id.route_dock_pause)).setText(snapshot.state == RoutePlayer.State.PAUSED ? "继续" : "暂停");
         findViewById(R.id.route_dock_pause).setEnabled(active);
@@ -611,8 +611,6 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
             mBaiduMap.setMyLocationEnabled(true);
             mBaiduMap.setMyLocationData(new MyLocationData.Builder().latitude(position.latitude)
                     .longitude(position.longitude).accuracy(1).direction((float) snapshot.bearingDegrees).build());
-            if (fresh) mBaiduMap.setMapStatus(MapStatusUpdateFactory.newLatLngZoom(position, 19));
-            else if (snapshot.state == RoutePlayer.State.RUNNING) mBaiduMap.setMapStatus(MapStatusUpdateFactory.newLatLng(position));
         }
     }
 
