@@ -1,6 +1,7 @@
 package com.zcshou.gogogo;
 
 import android.os.Bundle;
+import android.content.Intent;
 import android.provider.Settings;
 import android.text.InputType;
 
@@ -50,6 +51,12 @@ public class FragmentSettings extends PreferenceFragmentCompat {
     public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
         // Load the preferences from an XML resource
         addPreferencesFromResource(R.xml.preferences_main);
+
+        Preference customIcon = findPreference("setting_custom_desktop_icon");
+        if (customIcon != null) customIcon.setOnPreferenceClickListener(preference -> {
+            startActivity(new Intent(requireContext(), IconCustomizationActivity.class));
+            return true;
+        });
 
         SwitchPreferenceCompat floating = findPreference(ServiceGo.FLOATING_CONTROLS_KEY);
         if (floating != null) {

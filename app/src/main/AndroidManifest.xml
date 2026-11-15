@@ -106,6 +106,7 @@
 
         <activity android:name=".RouteEditorActivity" android:exported="false" />
         <activity android:name=".TrackRecognitionActivity" android:exported="false" />
+        <activity android:name=".IconCustomizationActivity" android:exported="false" />
 
         <activity
             android:name=".HistoryActivity"
