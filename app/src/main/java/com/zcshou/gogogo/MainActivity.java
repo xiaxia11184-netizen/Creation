@@ -157,7 +157,9 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
     private ServiceGo.ServiceGoBinder mServiceBinder;
     private ServiceConnection mConnection;
     private FloatingActionButton mButtonStart;
-    private AlertDialog mRouteDialog;
+    private android.app.Dialog mRouteDialog;
+    private boolean mHasRealFix;
+    private String mRealState = "正在获取真实位置";
     private RealLocationRequest mRealLocationRequest;
     private boolean mRealLocationMode;
     private List<RoutePoint> mPendingRoute;
@@ -455,11 +457,10 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
         Button start = controls.findViewById(R.id.route_start);
         Button pauseResume = controls.findViewById(R.id.route_pause_resume);
         Button stop = controls.findViewById(R.id.route_stop);
-        AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle(R.string.route_title)
-                .setView(controls)
-                .setPositiveButton(R.string.route_close, null)
-                .create();
+        com.google.android.material.bottomsheet.BottomSheetDialog dialog =
+                new com.google.android.material.bottomsheet.BottomSheetDialog(this, R.style.UiBottomSheet);
+        dialog.setContentView(controls);
+        controls.findViewById(R.id.route_sheet_close).setOnClickListener(v -> dialog.dismiss());
         mRouteDialog = dialog;
         Handler handler = new Handler(Looper.getMainLooper());
         Runnable refresh = new Runnable() {
@@ -528,6 +529,12 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
             mRouteDialog = null;
         });
         dialog.show();
+        View sheet = dialog.findViewById(com.google.android.material.R.id.design_bottom_sheet);
+        if (sheet != null) {
+            sheet.getLayoutParams().height = (int) (getResources().getDisplayMetrics().heightPixels * .82);
+            sheet.requestLayout();
+            dialog.getBehavior().setState(com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED);
+        }
         if (mServiceBinder != null) mServiceBinder.setRouteControlsVisible(true);
         refresh.run();
     }
@@ -585,17 +592,33 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
         List<RoutePoint> points = mServiceBinder == null ? java.util.Collections.emptyList() : mServiceBinder.getDisplayRoute();
         View dock = findViewById(R.id.route_dock);
         boolean visible = isMockServStart && !points.isEmpty();
-        dock.setVisibility(visible ? View.VISIBLE : View.GONE);
-        android.widget.FrameLayout.LayoutParams buttonLayout = (android.widget.FrameLayout.LayoutParams) mButtonStart.getLayoutParams();
-        int margin = (int) ((visible ? 128 : 80) * getResources().getDisplayMetrics().density);
-        if (buttonLayout.bottomMargin != margin) { buttonLayout.bottomMargin = margin; mButtonStart.setLayoutParams(buttonLayout); }
-        if (!visible) { mRouteOverlay.clear(); return; }
+        dock.setVisibility(View.VISIBLE);
+        ((Button) findViewById(R.id.dock_location)).setText(isMockServStart ? (mMarkLatLngMap == null ? "模拟定位中" : "传送到选点") : "开始定位");
+        ((Button) findViewById(R.id.route_dock_settings)).setText(visible ? "路线/速度" : "自动移动");
+        findViewById(R.id.route_dock_stop).setEnabled(isMockServStart);
+        ((Button) findViewById(R.id.route_dock_stop)).setText("停止定位");
+        findViewById(R.id.route_dock_pause).setVisibility(View.GONE);
+        findViewById(R.id.dock_location).setVisibility(View.VISIBLE);
+        if (!visible) {
+            mRouteOverlay.clear();
+            showLocationState(isMockServStart ? "模拟定位中" : mHasRealFix ? "真实定位" : mRealState,
+                    isMockServStart ? "模拟服务已开启 · 可选路线开始移动" : "模拟服务关闭 · 地图中心可自由调整");
+            ((TextView) findViewById(R.id.route_dock_status)).setText(mMarkLatLngMap != null
+                    ? String.format(java.util.Locale.CHINA, "已选位置  %.5f, %.5f\n开始定位，或选择路线自动移动", mMarkLatLngMap.latitude, mMarkLatLngMap.longitude)
+                    : "在地图选位置，或从侧边栏创建路线\n详细参数可从下方向上展开");
+            return;
+        }
         RoutePlayer.Snapshot snapshot = mServiceBinder.getRouteSnapshot();
         mRouteOverlay.update(points, mServiceBinder.getLapSegments(), snapshot);
         boolean active = snapshot.state == RoutePlayer.State.RUNNING || snapshot.state == RoutePlayer.State.PAUSED;
+        findViewById(R.id.route_dock_pause).setVisibility(active ? View.VISIBLE : View.GONE);
+        findViewById(R.id.dock_location).setVisibility(active ? View.GONE : View.VISIBLE);
         ((Button) findViewById(R.id.route_dock_pause)).setText(snapshot.state == RoutePlayer.State.PAUSED ? "继续" : "暂停");
         findViewById(R.id.route_dock_pause).setEnabled(active);
-        findViewById(R.id.route_dock_stop).setEnabled(active);
+        findViewById(R.id.route_dock_stop).setEnabled(isMockServStart);
+        ((Button) findViewById(R.id.route_dock_stop)).setText(active ? "停止移动" : "停止定位");
+        showLocationState(snapshot.state == RoutePlayer.State.PAUSED ? "已暂停" : snapshot.state == RoutePlayer.State.RUNNING
+                ? "自动移动中" : "模拟定位中", active ? "模拟服务开启 · 橙色已走 / 黑色未走" : "路线已结束 · 模拟服务仍开启");
         String state = snapshot.state == RoutePlayer.State.PAUSED ? "已暂停" : snapshot.state == RoutePlayer.State.COMPLETED
                 ? "已完成" : snapshot.state == RoutePlayer.State.STOPPED ? "已停止" : "移动中";
         int span = Math.max(1, mServiceBinder.getLapSegments());
@@ -612,6 +635,13 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
             mBaiduMap.setMyLocationData(new MyLocationData.Builder().latitude(position.latitude)
                     .longitude(position.longitude).accuracy(1).direction((float) snapshot.bearingDegrees).build());
         }
+    }
+
+    private void showLocationState(String title, String detail) {
+        TextView state = findViewById(R.id.main_location_state);
+        if (!title.contentEquals(state.getText())) state.setText(title);
+        TextView explanation = findViewById(R.id.main_location_detail);
+        if (!detail.contentEquals(explanation.getText())) explanation.setText(detail);
     }
 
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
@@ -720,6 +750,8 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
     }
 
     private void returnToRealLocation() {
+        mHasRealFix = false;
+        mRealState = "获取真实位置中";
         if (mRouteDialog != null) mRouteDialog.dismiss();
         mPendingRoute = null;
         if (mServiceBinder != null) mServiceBinder.stopMockLocation();
@@ -735,6 +767,8 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
         mRealLocationRequest.start(new RealLocationRequest.Callback() {
             @Override public void located(android.location.Location fix) {
                 if (isDestroyed() || !mRealLocationMode) return;
+                mHasRealFix = true;
+                mRealState = "真实定位";
                 double[] bd = MapUtils.wgs2bd09(fix.getLongitude(), fix.getLatitude());
                 mCurrentLat = bd[1]; mCurrentLon = bd[0];
                 isFirstLoc = false;
@@ -745,6 +779,7 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
                 GoUtils.DisplayToast(MainActivity.this, "已回到真实位置，模拟定位保持关闭");
             }
             @Override public void failed() {
+                mRealState = "真实位置待获取";
                 if (!isDestroyed()) GoUtils.DisplayToast(MainActivity.this,
                         "模拟定位已停止，暂未获取到真实位置。请检查定位权限和系统定位开关，在信号良好处重试。");
             }
@@ -758,6 +793,8 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
         mMapView.showZoomControls(false);
         mBaiduMap = mMapView.getMap();
         mRouteOverlay = new RouteMapOverlay(mBaiduMap);
+        findViewById(R.id.main_real_location).setOnClickListener(v -> returnToRealLocation());
+        findViewById(R.id.dock_location).setOnClickListener(v -> doGoLocation(mButtonStart));
         findViewById(R.id.route_dock_settings).setOnClickListener(v -> showRouteControls());
         findViewById(R.id.route_dock_pause).setOnClickListener(v -> {
             if (mServiceBinder == null) return;
@@ -766,7 +803,12 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
             refreshRouteMap();
         });
         findViewById(R.id.route_dock_stop).setOnClickListener(v -> {
-            if (mServiceBinder != null) mServiceBinder.stopRoute();
+            if (mServiceBinder != null && (mServiceBinder.getRouteSnapshot().state == RoutePlayer.State.RUNNING
+                    || mServiceBinder.getRouteSnapshot().state == RoutePlayer.State.PAUSED)) mServiceBinder.stopRoute();
+            else if (isMockServStart) {
+                stopGoLocation();
+                mButtonStart.setImageResource(R.drawable.ic_position);
+            }
             refreshRouteMap();
         });
         mBaiduMap.setMapType(BaiduMap.MAP_TYPE_NORMAL);
@@ -886,6 +928,9 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
                     }
 
                     mCurrentCity = bdLocation.getCity();
+                    if (!isMockServStart && (bdLocation.getLocType() == BDLocation.TypeGpsLocation
+                            || bdLocation.getLocType() == BDLocation.TypeNetWorkLocation)
+                            && bdLocation.getMockGnssProbability() != BDLocation.MOCK_GNSS_PROBABILITY_HIGH) mHasRealFix = true;
                     mCurrentLat = bdLocation.getLatitude();
                     mCurrentLon = bdLocation.getLongitude();
                     MyLocationData locData = new MyLocationData.Builder()
@@ -1122,6 +1167,8 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
     }
 
     private void stopGoLocation() {
+        mHasRealFix = false;
+        mRealState = "模拟已停止 · 等待真实位置";
         mPendingRoute = null;
         unbindService(mConnection); // 解绑服务，服务要记得解绑，不要造成内存泄漏
         Intent serviceGoIntent = new Intent(MainActivity.this, ServiceGo.class);

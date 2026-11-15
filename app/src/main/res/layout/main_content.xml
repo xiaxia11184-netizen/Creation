@@ -1,91 +1,26 @@
-<?xml version="1.0" encoding="utf-8"?>
-<androidx.coordinatorlayout.widget.CoordinatorLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
-    xmlns:tools="http://schemas.android.com/tools"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    tools:context=".MainActivity">
-
-    <FrameLayout
-        android:layout_width="match_parent"
-        android:layout_height="match_parent">
-
-        <com.google.android.material.appbar.AppBarLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:theme="@style/AppTheme.AppBarOverlay">
-
-            <androidx.appcompat.widget.Toolbar
-                android:id="@+id/toolbar"
-                android:layout_width="match_parent"
-                android:layout_height="?attr/actionBarSize"
-                android:background="@color/colorPrimary"
-                app:popupTheme="@style/AppTheme.PopupOverlay" />
-
-        </com.google.android.material.appbar.AppBarLayout>
-
-        <include
-            layout="@layout/main_map"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="?attr/actionBarSize" />
-
-        <com.google.android.material.floatingactionbutton.FloatingActionButton
-            android:id="@+id/faBtnStart"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="bottom|start"
-            android:layout_marginStart="30dp"
-            android:layout_marginBottom="80dp"
-            android:contentDescription="@null"
-            app:elevation="6dp"
-            app:pressedTranslationZ="12dp"
-            app:srcCompat="@drawable/ic_position" />
-
-        <LinearLayout
-            android:id="@+id/search_linear"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="#ddffffff"
-            android:visibility="gone"
-            android:layout_marginTop="?attr/actionBarSize">
-            <ListView
-                android:id="@+id/search_list_view"
-                android:layout_width="match_parent"
-                android:layout_margin="10dp"
-                android:layout_height="wrap_content">
-            </ListView>
-        </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/search_history_linear"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="#ddffffff"
-            android:visibility="gone"
-            android:layout_marginTop="?attr/actionBarSize">
-            <ListView
-                android:id="@+id/search_history_list_view"
-                android:layout_width="match_parent"
-                android:layout_margin="10dp"
-                android:layout_height="wrap_content">
-            </ListView>
-        </LinearLayout>
-
-        <LinearLayout android:id="@+id/route_dock" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:layout_gravity="bottom"
-            android:layout_margin="8dp" android:padding="6dp" android:background="#F2FFFFFF"
-            android:orientation="vertical" android:visibility="gone">
-            <TextView android:id="@+id/route_dock_status" android:layout_width="match_parent"
-                android:layout_height="wrap_content" android:textSize="12sp" android:textColor="#263238" />
-            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content">
-                <Button android:id="@+id/route_dock_settings" android:layout_width="0dp" android:layout_weight="1"
-                    android:layout_height="48dp" android:textSize="13sp" android:text="路线/速度" />
-                <Button android:id="@+id/route_dock_pause" android:layout_width="0dp" android:layout_weight="1"
-                    android:layout_height="48dp" android:textSize="13sp" android:text="暂停" />
-                <Button android:id="@+id/route_dock_stop" android:layout_width="0dp" android:layout_weight="1"
-                    android:layout_height="48dp" android:textSize="13sp" android:text="停止" />
-            </LinearLayout>
-        </LinearLayout>
-    </FrameLayout>
+<androidx.coordinatorlayout.widget.CoordinatorLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:layout_width="match_parent" android:layout_height="match_parent">
+ <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent">
+  <include layout="@layout/main_map" android:layout_width="match_parent" android:layout_height="match_parent"/>
+  <androidx.appcompat.widget.Toolbar android:id="@+id/toolbar" android:layout_width="match_parent" android:layout_height="56dp" android:layout_margin="12dp" android:background="@drawable/ui_surface" android:elevation="5dp" app:popupTheme="@style/AppTheme.PopupOverlay"/>
+  <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginHorizontal="12dp" android:layout_marginTop="80dp" android:background="@drawable/ui_surface" android:elevation="3dp" android:paddingHorizontal="14dp" android:paddingVertical="8dp" android:gravity="center_vertical">
+   <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical">
+    <TextView android:id="@+id/main_location_state" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="正在获取位置" android:textSize="15sp" android:textStyle="bold" android:textColor="#172B3A" android:accessibilityLiveRegion="polite"/>
+    <TextView android:id="@+id/main_location_detail" android:layout_width="match_parent" android:layout_height="wrap_content" style="@style/UiCaption" android:text="请在地图上选择位置"/>
+   </LinearLayout>
+   <Button android:id="@+id/main_real_location" android:layout_width="wrap_content" android:layout_height="48dp" style="@style/UiAction" android:text="回到真实"/>
+  </LinearLayout>
+  <com.google.android.material.floatingactionbutton.FloatingActionButton android:id="@+id/faBtnStart" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="bottom|start" android:visibility="gone" app:srcCompat="@drawable/ic_position"/>
+  <LinearLayout android:id="@+id/search_linear" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginHorizontal="12dp" android:layout_marginTop="72dp" android:background="@drawable/ui_surface" android:elevation="8dp" android:visibility="gone"><ListView android:id="@+id/search_list_view" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_margin="8dp"/></LinearLayout>
+  <LinearLayout android:id="@+id/search_history_linear" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginHorizontal="12dp" android:layout_marginTop="72dp" android:background="@drawable/ui_surface" android:elevation="8dp" android:visibility="gone"><ListView android:id="@+id/search_history_list_view" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_margin="8dp"/></LinearLayout>
+  <LinearLayout android:id="@+id/route_dock" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_gravity="bottom" android:background="@drawable/ui_sheet" android:elevation="8dp" android:paddingHorizontal="16dp" android:paddingTop="10dp" android:paddingBottom="12dp" android:orientation="vertical">
+   <View android:id="@+id/route_dock_handle" android:layout_width="48dp" android:layout_height="16dp" android:layout_gravity="center_horizontal" android:background="@drawable/ui_handle" android:layout_marginBottom="6dp" android:contentDescription="展开路线与速度设置" android:clickable="true" android:focusable="true"/>
+   <TextView android:id="@+id/route_dock_status" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="先选位置，再开始定位或自动移动" android:textSize="13sp" android:textColor="#405363" android:lineSpacingExtra="3dp" android:layout_marginBottom="8dp"/>
+   <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content">
+    <Button android:id="@+id/dock_location" android:layout_width="0dp" android:layout_weight="1" android:layout_height="48dp" style="@style/UiAction" android:text="开始定位"/>
+    <Button android:id="@+id/route_dock_pause" android:layout_width="0dp" android:layout_weight="1" android:layout_height="48dp" style="@style/UiAction" android:text="暂停" android:visibility="gone"/>
+    <Button android:id="@+id/route_dock_settings" android:layout_width="0dp" android:layout_weight="1" android:layout_height="48dp" style="@style/UiAction" android:text="自动移动"/>
+    <Button android:id="@+id/route_dock_stop" android:layout_width="0dp" android:layout_weight="1" android:layout_height="48dp" style="@style/UiAction" android:text="停止定位" android:enabled="false"/>
+   </LinearLayout>
+  </LinearLayout>
+ </FrameLayout>
 </androidx.coordinatorlayout.widget.CoordinatorLayout>
