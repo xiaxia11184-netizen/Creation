@@ -157,4 +157,7 @@
     <string name="route_completed">已到达终点</string>
     <string name="route_stopped">已停止</string>
     <string name="route_progress">%1$s\n已走 %2$.1f / %3$.1f 米 · %4$.1f 米/秒</string>
+    <string name="setting_floating_controls">悬浮摇杆</string>
+    <string name="setting_floating_controls_summary">可选，默认关闭。不影响虚拟定位和自动移动；开启需允许显示悬浮窗，授权后请返回打开此开关。</string>
+    <string name="floating_permission_required">仅悬浮摇杆需要悬浮窗权限。请在设置中开启；虚拟定位和自动移动可继续使用。</string>
 </resources>

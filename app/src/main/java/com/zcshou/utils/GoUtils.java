@@ -201,7 +201,7 @@ public class GoUtils {
     public static  void showEnableFloatWindowDialog(Context context) {
         new AlertDialog.Builder(context)
                 .setTitle("启用悬浮窗")//这里是表头的内容
-                .setMessage("为了模拟定位的稳定性，建议开启\"显示悬浮窗\"选项")//这里是中间显示的具体信息
+                .setMessage("仅悬浮摇杆需要“显示悬浮窗”权限，虚拟定位和自动移动无需开启。授权后返回设置，打开“悬浮摇杆”开关。")
                 .setPositiveButton("设置",(dialog, which) -> {
                     try {
                         Intent intent = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + context.getPackageName()));

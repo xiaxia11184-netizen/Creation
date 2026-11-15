@@ -6,6 +6,7 @@ import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import android.graphics.PixelFormat;
+import android.provider.Settings;
 import android.text.TextUtils;
 import android.util.AttributeSet;
 import android.util.Log;
@@ -159,41 +160,53 @@ public class JoyStick extends View {
     }
 
     public void show() {
-        switch (mCurWin) {
-            case WINDOW_TYPE_MAP:
-                if (mJoystickLayout.getParent() != null) {
-                    mWindowManager.removeView(mJoystickLayout);
-                }
-                if (mHistoryLayout.getParent() != null) {
-                    mWindowManager.removeView(mHistoryLayout);
-                }
-                if (mMapLayout.getParent() == null) {
-                    resetBaiduMap();
-                    mWindowManager.addView(mMapLayout, mWindowParamCurrent);
-                }
-                break;
-            case WINDOW_TYPE_HISTORY:
-                if (mMapLayout.getParent() != null) {
-                    mWindowManager.removeView(mMapLayout);
-                }
-                if (mJoystickLayout.getParent() != null) {
-                    mWindowManager.removeView(mJoystickLayout);
-                }
-                if (mHistoryLayout.getParent() == null) {
-                    mWindowManager.addView(mHistoryLayout, mWindowParamCurrent);
-                }
-                break;
-            case WINDOW_TYPE_JOYSTICK:
-                if (mMapLayout.getParent() != null) {
-                    mWindowManager.removeView(mMapLayout);
-                }
-                if (mHistoryLayout.getParent() != null) {
-                    mWindowManager.removeView(mHistoryLayout);
-                }
-                if (mJoystickLayout.getParent() == null) {
-                    mWindowManager.addView(mJoystickLayout, mWindowParamCurrent);
-                }
-                break;
+        if (!Settings.canDrawOverlays(mContext)) {
+            stopMotion();
+            hide();
+            return;
+        }
+        try {
+            switch (mCurWin) {
+                case WINDOW_TYPE_MAP:
+                    if (mJoystickLayout.getParent() != null) {
+                        mWindowManager.removeView(mJoystickLayout);
+                    }
+                    if (mHistoryLayout.getParent() != null) {
+                        mWindowManager.removeView(mHistoryLayout);
+                    }
+                    if (mMapLayout.getParent() == null) {
+                        resetBaiduMap();
+                        mWindowManager.addView(mMapLayout, mWindowParamCurrent);
+                    }
+                    break;
+                case WINDOW_TYPE_HISTORY:
+                    if (mMapLayout.getParent() != null) {
+                        mWindowManager.removeView(mMapLayout);
+                    }
+                    if (mJoystickLayout.getParent() != null) {
+                        mWindowManager.removeView(mJoystickLayout);
+                    }
+                    if (mHistoryLayout.getParent() == null) {
+                        mWindowManager.addView(mHistoryLayout, mWindowParamCurrent);
+                    }
+                    break;
+                case WINDOW_TYPE_JOYSTICK:
+                    if (mMapLayout.getParent() != null) {
+                        mWindowManager.removeView(mMapLayout);
+                    }
+                    if (mHistoryLayout.getParent() != null) {
+                        mWindowManager.removeView(mHistoryLayout);
+                    }
+                    if (mJoystickLayout.getParent() == null) {
+                        mWindowManager.addView(mJoystickLayout, mWindowParamCurrent);
+                    }
+                    break;
+            }
+        } catch (SecurityException | WindowManager.BadTokenException e) {
+            // Permission may be revoked between the check and addView().
+            stopMotion();
+            hide();
+            Log.w("JOYSTICK", "Overlay unavailable", e);
         }
     }
 

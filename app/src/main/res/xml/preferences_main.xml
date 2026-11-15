@@ -5,6 +5,12 @@
     <PreferenceCategory
         app:title="@string/setting_group_move"
         app:iconSpaceReserved="false">
+        <SwitchPreferenceCompat
+            app:key="setting_floating_controls"
+            app:title="@string/setting_floating_controls"
+            app:summary="@string/setting_floating_controls_summary"
+            app:defaultValue="false"
+            app:iconSpaceReserved="false"/>
         <ListPreference
             app:key="setting_joystick_type"
             app:title="@string/setting_joystick_type"

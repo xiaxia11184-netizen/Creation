@@ -1,6 +1,7 @@
 package com.zcshou.gogogo;
 
 import android.os.Bundle;
+import android.provider.Settings;
 import android.text.InputType;
 
 import androidx.preference.EditTextPreference;
@@ -12,10 +13,20 @@ import androidx.preference.SwitchPreferenceCompat;
 import com.baidu.mapapi.SDKInitializer;
 import com.elvishew.xlog.XLog;
 import com.zcshou.utils.GoUtils;
+import com.zcshou.service.ServiceGo;
 
 import java.util.Objects;
 
 public class FragmentSettings extends PreferenceFragmentCompat {
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        SwitchPreferenceCompat floating = findPreference(ServiceGo.FLOATING_CONTROLS_KEY);
+        if (floating != null && floating.isChecked() && !Settings.canDrawOverlays(requireContext())) {
+            floating.setChecked(false);
+        }
+    }
 
     // Set a non-empty decimal EditTextPreference
     private void setupDecimalEditTextPreference(EditTextPreference preference) {
@@ -39,6 +50,17 @@ public class FragmentSettings extends PreferenceFragmentCompat {
     public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
         // Load the preferences from an XML resource
         addPreferencesFromResource(R.xml.preferences_main);
+
+        SwitchPreferenceCompat floating = findPreference(ServiceGo.FLOATING_CONTROLS_KEY);
+        if (floating != null) {
+            floating.setOnPreferenceChangeListener((preference, newValue) -> {
+                if (Boolean.TRUE.equals(newValue) && !Settings.canDrawOverlays(requireContext())) {
+                    GoUtils.showEnableFloatWindowDialog(requireContext());
+                    return false;
+                }
+                return true;
+            });
+        }
 
         ListPreference pfJoystick = findPreference("setting_joystick_type");
         if (pfJoystick != null) {

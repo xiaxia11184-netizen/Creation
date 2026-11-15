@@ -22,6 +22,7 @@ import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.provider.Settings;
 
 import androidx.core.app.NotificationCompat;
 import androidx.annotation.MainThread;
@@ -35,10 +36,12 @@ import com.zcshou.route.DemoRoute;
 import com.zcshou.route.RoutePlayer;
 import com.zcshou.route.RoutePoint;
 import com.zcshou.route.RouteSpeed;
+import com.zcshou.utils.GoUtils;
 
 import java.util.List;
 
 public class ServiceGo extends Service {
+    public static final String FLOATING_CONTROLS_KEY = "setting_floating_controls";
     // 定位相关变量
     public static final double DEFAULT_LAT = 36.667662;
     public static final double DEFAULT_LNG = 117.027707;
@@ -59,10 +62,19 @@ public class ServiceGo extends Service {
     private boolean mRouteControlsVisible;
     private SharedPreferences mRoutePreferences;
     private RouteSpeed.Setting mRouteSpeedSetting;
+    private final SharedPreferences.OnSharedPreferenceChangeListener mFloatingPreferenceListener =
+            (preferences, key) -> {
+                if (FLOATING_CONTROLS_KEY.equals(key)) updateFloatingControls();
+            };
     private final Runnable mLocationTick = new Runnable() {
         @Override
         public void run() {
             if (isStop) return;
+            if (mJoyStick != null && !Settings.canDrawOverlays(ServiceGo.this)) {
+                stopJoystickMotion();
+                if (!mRouteOwnsLocation) mSpeed = 0;
+                mJoyStick.hide();
+            }
             updateRoute();
             setLocationNetwork();
             setLocationGPS();
@@ -97,6 +109,7 @@ public class ServiceGo extends Service {
                 mRoutePreferences.getString(RouteSpeed.FIRST_KEY, null),
                 mRoutePreferences.getString(RouteSpeed.SECOND_KEY, null),
                 mRoutePreferences.getString(RouteSpeed.PREFERENCE_KEY, null));
+        mRoutePreferences.registerOnSharedPreferenceChangeListener(mFloatingPreferenceListener);
 
         mLocManager = (LocationManager) this.getSystemService(Context.LOCATION_SERVICE);
 
@@ -108,7 +121,7 @@ public class ServiceGo extends Service {
 
         initNotification();
 
-        initJoyStick();
+        updateFloatingControls();
 
         mLocHandler.postDelayed(mLocationTick, LOCATION_INTERVAL_MS);
     }
@@ -124,7 +137,7 @@ public class ServiceGo extends Service {
         mCurLat = intent.getDoubleExtra(MainActivity.LAT_MSG_ID, DEFAULT_LAT);
         mCurAlt = intent.getDoubleExtra(MainActivity.ALT_MSG_ID, DEFAULT_ALT);
 
-        mJoyStick.setCurrentPosition(mCurLng, mCurLat, mCurAlt);
+        syncJoystickPosition();
 
         return START_NOT_STICKY;
     }
@@ -135,7 +148,8 @@ public class ServiceGo extends Service {
         mLocHandler.removeCallbacksAndMessages(null);
         mRoutePlayer.stop();
 
-        mJoyStick.destroy();
+        mRoutePreferences.unregisterOnSharedPreferenceChangeListener(mFloatingPreferenceListener);
+        if (mJoyStick != null) mJoyStick.destroy();
 
         removeTestProviderNetwork();
         removeTestProviderGPS();
@@ -200,14 +214,36 @@ public class ServiceGo extends Service {
             @Override
             public void onPositionInfo(double lng, double lat, double alt) {
                 stopRoute();
-                mJoyStick.stopMotion();
+                stopJoystickMotion();
                 mSpeed = 0;
                 mCurLng = lng;
                 mCurLat = lat;
                 mCurAlt = alt;
             }
         });
-        mJoyStick.show();
+    }
+
+    private void stopJoystickMotion() {
+        if (mJoyStick != null) mJoyStick.stopMotion();
+    }
+
+    private void syncJoystickPosition() {
+        if (mJoyStick != null) mJoyStick.setCurrentPosition(mCurLng, mCurLat, mCurAlt);
+    }
+
+    /** Overlay UI is optional; location publishing never depends on its availability. */
+    private void updateFloatingControls() {
+        boolean visible = mRoutePreferences.getBoolean(FLOATING_CONTROLS_KEY, false)
+                && Settings.canDrawOverlays(this) && !mRouteOwnsLocation && !mRouteControlsVisible;
+        if (visible) {
+            if (mJoyStick == null) initJoyStick();
+            syncJoystickPosition();
+            mJoyStick.show();
+        } else {
+            stopJoystickMotion();
+            if (!mRouteOwnsLocation) mSpeed = 0;
+            if (mJoyStick != null) mJoyStick.hide();
+        }
     }
 
     private void updateRoute() {
@@ -233,8 +269,7 @@ public class ServiceGo extends Service {
     private void releaseRouteControl() {
         mRouteOwnsLocation = false;
         mSpeed = 0;
-        mJoyStick.setCurrentPosition(mCurLng, mCurLat, mCurAlt);
-        if (!mRouteControlsVisible) mJoyStick.show();
+        updateFloatingControls();
     }
 
     private void stopRoute() {
@@ -355,11 +390,17 @@ public class ServiceGo extends Service {
             String action = intent.getAction();
             if (action != null) {
                 if (action.equals(SERVICE_GO_NOTE_ACTION_JOYSTICK_SHOW)) {
-                    if (!mRouteOwnsLocation && !mRouteControlsVisible) mJoyStick.show();
+                    if (Settings.canDrawOverlays(ServiceGo.this)) {
+                        mRoutePreferences.edit().putBoolean(FLOATING_CONTROLS_KEY, true).apply();
+                        updateFloatingControls();
+                    } else {
+                        GoUtils.DisplayToast(ServiceGo.this, getString(R.string.floating_permission_required));
+                    }
                 }
 
                 if (action.equals(SERVICE_GO_NOTE_ACTION_JOYSTICK_HIDE)) {
-                    mJoyStick.hide();
+                    mRoutePreferences.edit().putBoolean(FLOATING_CONTROLS_KEY, false).apply();
+                    updateFloatingControls();
                 }
             }
         }
@@ -369,12 +410,12 @@ public class ServiceGo extends Service {
     public class ServiceGoBinder extends Binder {
         public void setPosition(double lng, double lat, double alt) {
             stopRoute();
-            mJoyStick.stopMotion();
+            stopJoystickMotion();
             mSpeed = 0;
             mCurLng = lng;
             mCurLat = lat;
             mCurAlt = alt;
-            mJoyStick.setCurrentPosition(mCurLng, mCurLat, mCurAlt);
+            syncJoystickPosition();
         }
 
         /** WGS84 route, speed in m/s. Future editors/importers plug in here. Main-thread API. */
@@ -385,8 +426,7 @@ public class ServiceGo extends Service {
                 saveRouteSpeed(RouteSpeed.inMode(RouteSpeed.Mode.METERS_PER_SECOND, metersPerSecond));
             }
             mRouteOwnsLocation = true;
-            mJoyStick.stopMotion();
-            mJoyStick.hide();
+            updateFloatingControls();
             mLastRouteTime = SystemClock.elapsedRealtimeNanos();
             applyRoutePosition();
             setLocationNetwork();
@@ -403,14 +443,7 @@ public class ServiceGo extends Service {
 
         public void setRouteControlsVisible(boolean visible) {
             mRouteControlsVisible = visible;
-            if (visible) {
-                mJoyStick.stopMotion();
-                if (!mRouteOwnsLocation) mSpeed = 0;
-                mJoyStick.hide();
-            } else if (!mRouteOwnsLocation) {
-                mJoyStick.setCurrentPosition(mCurLng, mCurLat, mCurAlt);
-                mJoyStick.show();
-            }
+            updateFloatingControls();
         }
 
         public void setRouteSpeed(RouteSpeed.Setting setting) {

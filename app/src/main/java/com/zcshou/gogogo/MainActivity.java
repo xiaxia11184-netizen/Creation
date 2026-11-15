@@ -937,12 +937,6 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
             return;
         }
 
-        if (!Settings.canDrawOverlays(getApplicationContext())) {//悬浮窗权限判断
-            GoUtils.showEnableFloatWindowDialog(this);
-            XLog.e("无悬浮窗权限!");
-            return;
-        }
-
         if (isMockServStart) {
             if (mMarkLatLngMap == null) {
                 stopGoLocation();
