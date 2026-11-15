@@ -68,8 +68,19 @@ final class ThemeColors {
             ((Button) view).setTextColor(new ColorStateList(new int[][]{{-android.R.attr.state_enabled}, {}},
                     new int[]{0xff71808d, Color.WHITE}));
         } else if (view instanceof EditText) {
-            view.setBackgroundTintList(new ColorStateList(new int[][]{{android.R.attr.state_focused}, {}},
-                    new int[]{color, 0xff757575}));
+            if (view.getId() == androidx.appcompat.R.id.search_src_text) return;
+            android.graphics.drawable.StateListDrawable background = new android.graphics.drawable.StateListDrawable();
+            float density = view.getResources().getDisplayMetrics().density;
+            for (int state : new int[]{android.R.attr.state_focused, 0}) {
+                android.graphics.drawable.GradientDrawable field = new android.graphics.drawable.GradientDrawable();
+                field.setColor(Color.WHITE); field.setCornerRadius(12 * density);
+                field.setStroke(Math.max(1, (int) density), state == 0 ? 0xffd9e1e8 : color);
+                background.addState(state == 0 ? new int[]{} : new int[]{state}, field);
+            }
+            view.setBackgroundTintList(null);
+            view.setBackground(background);
+            int padding = (int) (12 * density);
+            view.setPadding(padding, (int) (8 * density), padding, (int) (8 * density));
         }
         if (view instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) view).getChildCount(); i++)
             tint(((ViewGroup) view).getChildAt(i), color);

@@ -9,6 +9,8 @@
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:windowBackground">#F4F6F9</item>
         <item name="android:fontFamily">sans</item>
+        <item name="editTextStyle">@style/UiRoundedInput</item>
+        <item name="alertDialogTheme">@style/UiAlertTheme</item>
     </style>
 
     <!-- 无ActionBar -->
@@ -19,7 +21,7 @@
 
     <style name="AppTheme.AppBarOverlay" parent="ThemeOverlay.AppCompat.Dark.ActionBar" />
 
-    <style name="AppTheme.PopupOverlay" parent="ThemeOverlay.AppCompat.Light" />
+    <style name="AppTheme.PopupOverlay" parent="ThemeOverlay.AppCompat.Light"><item name="android:popupBackground">@drawable/ui_surface</item></style>
 
     <!-- 参考 https://blog.csdn.net/qq_37299249/article/details/78536772 -->
     <style name="RippleWhite"  parent="Theme.AppCompat.Light.DarkActionBar">

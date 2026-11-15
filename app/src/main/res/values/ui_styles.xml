@@ -2,6 +2,9 @@
  <style name="UiAction" parent="Widget.MaterialComponents.Button"><item name="cornerRadius">14dp</item><item name="android:textAllCaps">false</item><item name="android:textSize">14sp</item><item name="android:minHeight">48dp</item></style>
  <style name="UiHeading"><item name="android:textSize">20sp</item><item name="android:textStyle">bold</item><item name="android:textColor">#172B3A</item></style>
  <style name="UiCaption"><item name="android:textSize">12sp</item><item name="android:textColor">#607080</item><item name="android:lineSpacingExtra">3dp</item></style>
- <style name="UiBottomSheet" parent="Theme.MaterialComponents.Light.BottomSheetDialog"><item name="bottomSheetStyle">@style/UiSheetSurface</item><item name="colorPrimary">@color/colorPrimary</item><item name="colorAccent">@color/colorAccent</item></style>
+ <style name="UiBottomSheet" parent="Theme.MaterialComponents.Light.BottomSheetDialog"><item name="bottomSheetStyle">@style/UiSheetSurface</item><item name="colorPrimary">@color/colorPrimary</item><item name="colorAccent">@color/colorAccent</item><item name="editTextStyle">@style/UiRoundedInput</item></style>
+ <style name="UiRoundedInput" parent="Widget.AppCompat.EditText"><item name="android:background">@drawable/ui_input</item><item name="android:minHeight">48dp</item></style>
+ <style name="UiAlertTheme" parent="ThemeOverlay.MaterialComponents.MaterialAlertDialog"><item name="shapeAppearanceOverlay">@style/UiRoundedShape</item><item name="android:windowBackground">@drawable/ui_surface</item></style>
+ <style name="UiRoundedShape" parent=""><item name="cornerFamily">rounded</item><item name="cornerSize">24dp</item></style>
  <style name="UiSheetSurface" parent="Widget.MaterialComponents.BottomSheet.Modal"><item name="android:background">@drawable/ui_sheet</item></style>
 </resources>

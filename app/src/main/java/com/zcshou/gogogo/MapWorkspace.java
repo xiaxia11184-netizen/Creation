@@ -7,8 +7,10 @@ final class MapWorkspace {
     static void reserveFooter(MapView map, View footer) {
         Runnable layout = () -> {
             ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) map.getLayoutParams();
-            if (params.bottomMargin != footer.getHeight()) {
-                params.bottomMargin = footer.getHeight(); map.setLayoutParams(params);
+            int gap = ((ViewGroup.MarginLayoutParams) footer.getLayoutParams()).bottomMargin;
+            int reserved = footer.getHeight() + gap;
+            if (params.bottomMargin != reserved) {
+                params.bottomMargin = reserved; map.setLayoutParams(params);
             }
         };
         footer.addOnLayoutChangeListener((view, l, t, r, b, ol, ot, or, ob) -> layout.run());
