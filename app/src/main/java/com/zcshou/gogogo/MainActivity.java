@@ -215,7 +215,7 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
 
         initUpdateVersion();
 
-        checkUpdateVersion(false);
+        if (!BuildConfig.DEBUG) checkUpdateVersion(false);
     }
 
     @Override

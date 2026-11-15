@@ -8,7 +8,7 @@
 - 模拟定位服务、悬浮摇杆和移动速度设置。
 - 位置历史、设置、首次使用引导及所需界面资源。
 - 预设路线自动移动：依次经过轨迹点、匀速前进，支持暂停、继续、停止和进度显示。
-- 已完成 Debug APK 编译及本地单元测试；尚未做真机定位验证。
+- 已完成 Debug APK 编译、本地单元测试，以及一台 Android 16 / ARM64 真机上的路线定位验证。地图鉴权尚未配置。
 
 ## 自动移动
 
@@ -49,7 +49,13 @@ VS Code 按 Ctrl+Shift+B 可执行测试和 Debug 构建，也可在 PowerShell 
 
 脚本读取用户环境变量和当前 Windows 系统代理，调用 Gradle Wrapper。APK 输出为 `app/build/outputs/apk/debug/Go_1.12.3_arm64-v8a_debug.apk`。连接调试手机后可通过 Gradle 的 `installDebug` 安装。
 
-本次 `testDebugUnitTest` 和 `assembleDebug` 均通过：12 项路线测试覆盖匀速推进、转弯、多段跨越、暂停继续、停止、到站、重复点、时间精度、跨日期变更线、参数校验及路线重启，另有 1 项上游示例测试。测试报告位于 `app/build/reports/tests/testDebugUnitTest/index.html`。Android 服务在真机上的实际定位输出、后台运行和目标应用兼容性尚未验证。
+Debug 安装包使用独立包名 `com.zcshou.gogogo.dev`、名称“影梭开发版”和 `-dev` 版本后缀，可与原版并存。首次启动不自动检查上游更新。调试版地图密钥需要匹配这个包名及调试签名。
+
+`testDebugUnitTest` 和 `assembleDebug` 均通过：12 项路线测试覆盖匀速推进、转弯、多段跨越、暂停继续、停止、到站、重复点、时间精度、跨日期变更线、参数校验及路线重启，另有 1 项上游示例测试。测试报告位于 `app/build/reports/tests/testDebugUnitTest/index.html`。
+
+2026-11-15 真机验证（Android 16 / API 36，ARM64）：独立安装开发版并授予模拟定位、定位和悬浮窗权限，通过界面启动约 160 米示例路线；以 Android `dumpsys location` 的当前 GPS / network 模拟结果及界面交叉验证。确认匀速移动、东/北/西/南转向、暂停后保持坐标与零速度、继续、短时切到桌面仍继续运行、完成后回到起点并零速度、中途停止后保持坐标，以及停止整个模拟服务后 GPS / network 提供器移除模拟状态。原版应用保留，测试结束后已停止开发版模拟定位。地图鉴权日志报错 200（AK 无效），因此底图、搜索、长期锁屏运行及特定第三方应用兼容性不计为通过。
+
+设备端包名检查测试也已通过（1 项）：测试 APK 编译后，通过 `adb shell am instrument -w com.zcshou.gogogo.dev.test/androidx.test.runner.AndroidJUnitRunner` 直接执行。Gradle 的 `connectedDebugAndroidTest` 入口在本机无法启动 UTP gRPC 监听服务，未通过该入口运行；这项包名测试不替代上面的路线功能实测。测试用 APK 已从手机移除，开发版本身保留。
 
 `.github/workflows/build-check.yml` 保留为构建检查入口，个人 GitHub 仓库中的运行尚未验证。
 
