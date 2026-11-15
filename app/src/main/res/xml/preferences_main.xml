@@ -101,6 +101,10 @@
         app:title="@string/setting_group_about"
         app:iconSpaceReserved="false">
 
+        <Preference app:key="setting_check_update" app:title="@string/nav_menu_upgrade" app:iconSpaceReserved="false" />
+        <Preference app:key="setting_feedback" app:title="@string/nav_menu_feedback" app:iconSpaceReserved="false" />
+        <Preference app:key="setting_contact" app:title="@string/nav_menu_contact" app:iconSpaceReserved="false" />
+
         <Preference
             app:key="setting_version"
             app:title="@string/setting_version"

@@ -242,6 +242,19 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
         initUpdateVersion();
 
         if (!BuildConfig.DEBUG) checkUpdateVersion(false);
+        consumeSettingsAction(getIntent());
+    }
+
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        consumeSettingsAction(intent);
+    }
+
+    private void consumeSettingsAction(Intent intent) {
+        if (intent != null && intent.getBooleanExtra("settings_check_update", false)) {
+            intent.removeExtra("settings_check_update");
+            checkUpdateVersion(true);
+        }
     }
 
     @Override
@@ -658,15 +671,6 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
                         GoUtils.DisplayToast(this, getResources().getString(R.string.app_error_dev));
                     }
                 }
-            } else if (id == R.id.nav_update) {
-                checkUpdateVersion(true);
-            } else if (id == R.id.nav_feedback) {
-                File file = new File(getExternalFilesDir("Logs"), GoApplication.LOG_FILE_NAME);
-                ShareUtils.shareFile(this, file, item.getTitle().toString());
-            } else if (id == R.id.nav_contact) {
-                Uri uri = Uri.parse("https://gitee.com/itexp/gogogo/issues");
-                Intent intent = new Intent(Intent.ACTION_VIEW, uri);
-                startActivity(intent);
             }
 
             DrawerLayout drawer = findViewById(R.id.drawer_layout);

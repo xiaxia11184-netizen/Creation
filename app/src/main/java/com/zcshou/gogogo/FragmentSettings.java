@@ -52,6 +52,20 @@ public class FragmentSettings extends PreferenceFragmentCompat {
         // Load the preferences from an XML resource
         addPreferencesFromResource(R.xml.preferences_main);
 
+        findPreference("setting_check_update").setOnPreferenceClickListener(preference -> {
+            startActivity(new Intent(requireContext(), MainActivity.class).putExtra("settings_check_update", true));
+            return true;
+        });
+        findPreference("setting_feedback").setOnPreferenceClickListener(preference -> {
+            com.zcshou.utils.ShareUtils.shareFile(requireContext(), new java.io.File(
+                    requireContext().getExternalFilesDir("Logs"), GoApplication.LOG_FILE_NAME), preference.getTitle().toString());
+            return true;
+        });
+        findPreference("setting_contact").setOnPreferenceClickListener(preference -> {
+            startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://gitee.com/itexp/gogogo/issues")));
+            return true;
+        });
+
         Preference customIcon = findPreference("setting_custom_desktop_icon");
         if (customIcon != null) customIcon.setOnPreferenceClickListener(preference -> {
             startActivity(new Intent(requireContext(), IconCustomizationActivity.class));
