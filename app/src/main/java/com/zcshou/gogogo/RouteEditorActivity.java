@@ -80,7 +80,7 @@ public class RouteEditorActivity extends BaseActivity {
         findViewById(R.id.editor_undo).setOnClickListener(v -> { draft.undo(); render(); });
         findViewById(R.id.editor_clear).setOnClickListener(v -> {
             if (draft.size() == 0) return;
-            new AlertDialog.Builder(this).setMessage("清空当前未保存的路线？")
+            new com.google.android.material.dialog.MaterialAlertDialogBuilder(this).setMessage("清空当前未保存的路线？")
                     .setNegativeButton("取消", null).setPositiveButton("清空", (d, which) -> {
                         draft.clear(); render();
                     }).show();
@@ -178,7 +178,7 @@ public class RouteEditorActivity extends BaseActivity {
             RoutePlan preview = new RoutePlan(points, source, getTitle().toString(), 1);
             boolean loop = closed.isChecked();
             lapInput = null;
-            AlertDialog.Builder builder = new AlertDialog.Builder(this)
+            AlertDialog.Builder builder = new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
                     .setTitle(loop ? "闭环路线要跑几圈？" : "确认保存预览路线")
                     .setMessage(String.format(Locale.CHINA, "共 %d 点，%s约 %.1f 米。%s%s",
                             preview.points.size(), loop ? "单圈" : "全程", preview.lengthMeters,
@@ -236,7 +236,7 @@ public class RouteEditorActivity extends BaseActivity {
     }
     @Override public void onBackPressed() {
         if (draft.size() == 0) { finish(); return; }
-        new AlertDialog.Builder(this).setMessage("放弃当前未保存的路线？")
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(this).setMessage("放弃当前未保存的路线？")
                 .setNegativeButton("继续编辑", null).setPositiveButton("放弃", (d, which) -> finish()).show();
     }
     @Override public boolean onOptionsItemSelected(MenuItem item) {

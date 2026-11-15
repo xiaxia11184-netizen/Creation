@@ -626,9 +626,6 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
             mRouteOverlay.clear();
             showLocationState(isMockServStart ? "模拟定位中" : mHasRealFix ? "真实定位" : mRealState,
                     isMockServStart ? "模拟服务已开启 · 可选路线开始移动" : "模拟服务关闭 · 地图中心可自由调整");
-            ((TextView) findViewById(R.id.route_dock_status)).setText(mMarkLatLngMap != null
-                    ? String.format(java.util.Locale.CHINA, "已选位置  %.5f, %.5f\n开始定位，或选择路线自动移动", mMarkLatLngMap.latitude, mMarkLatLngMap.longitude)
-                    : "在地图选位置，或从侧边栏创建路线\n详细参数可从下方向上展开");
             return;
         }
         RoutePlayer.Snapshot snapshot = mServiceBinder.getRouteSnapshot();
@@ -640,16 +637,12 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
         findViewById(R.id.route_dock_pause).setEnabled(active);
         findViewById(R.id.route_dock_stop).setEnabled(isMockServStart);
         ((Button) findViewById(R.id.route_dock_stop)).setText(active ? "停止移动" : "停止定位");
-        showLocationState(snapshot.state == RoutePlayer.State.PAUSED ? "已暂停" : snapshot.state == RoutePlayer.State.RUNNING
-                ? "自动移动中" : "模拟定位中", active ? "模拟服务开启 · 橙色已走 / 黑色未走" : "路线已结束 · 模拟服务仍开启");
-        String state = snapshot.state == RoutePlayer.State.PAUSED ? "已暂停" : snapshot.state == RoutePlayer.State.COMPLETED
-                ? "已完成" : snapshot.state == RoutePlayer.State.STOPPED ? "已停止" : "移动中";
         int span = Math.max(1, mServiceBinder.getLapSegments());
         int totalLaps = (points.size() - 1) / span;
         int lap = Math.min(totalLaps, snapshot.segmentIndex / span + 1);
-        ((TextView) findViewById(R.id.route_dock_status)).setText(String.format(java.util.Locale.CHINA,
-                "%s · %.0f/%.0f米 · %.1f米/秒%s\n橙色：已走　黑色：未走",
-                state, snapshot.traveledMeters, snapshot.totalMeters, snapshot.speedMetersPerSecond,
+        showLocationState(snapshot.state == RoutePlayer.State.PAUSED ? "已暂停" : snapshot.state == RoutePlayer.State.RUNNING
+                ? "自动移动中" : "模拟定位中", String.format(java.util.Locale.CHINA,
+                "%.0f/%.0f米 · %.1f米/秒%s", snapshot.traveledMeters, snapshot.totalMeters, snapshot.speedMetersPerSecond,
                 totalLaps > 1 ? " · 第" + lap + "/" + totalLaps + "圈" : ""));
         if (snapshot.position != null) {
             LatLng position = RouteEditorActivity.toMap(snapshot.position);
@@ -750,7 +743,7 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
         ((DrawerLayout) findViewById(R.id.drawer_layout)).closeDrawer(GravityCompat.START);
         switch (action) {
             case MAP_PICK: GoUtils.DisplayToast(this, "在地图上点击位置，再启动虚拟定位。"); break;
-            case COORDINATES: findViewById(R.id.input_pos).performClick(); break;
+            case COORDINATES: showCoordinateInput(); break;
             case REAL_LOCATION: returnToRealLocation(); break;
             case MOCK_TOGGLE:
                 if (isMockServStart) {
@@ -847,8 +840,6 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
         };
         findViewById(R.id.route_dock_handle).setOnClickListener(v -> showRouteControls());
         findViewById(R.id.route_dock_handle).setOnTouchListener(expandGesture);
-        findViewById(R.id.route_dock_status).setOnClickListener(v -> showRouteControls());
-        findViewById(R.id.route_dock_status).setOnTouchListener(expandGesture);
         findViewById(R.id.route_dock_settings).setOnClickListener(v -> showRouteControls());
         findViewById(R.id.route_dock_pause).setOnClickListener(v -> {
             if (mServiceBinder == null) return;
@@ -1093,10 +1084,11 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
         ImageButton zoomOutBtn = this.findViewById(R.id.zoom_out);
         zoomOutBtn.setOnClickListener(v -> mBaiduMap.animateMapStatus(MapStatusUpdateFactory.zoomOut()));
 
-        ImageButton inputPosBtn = this.findViewById(R.id.input_pos);
-        inputPosBtn.setOnClickListener(v -> {
+    }
+
+    private void showCoordinateInput() {
             AlertDialog dialog;
-            AlertDialog.Builder builder = new AlertDialog.Builder(MainActivity.this);
+            AlertDialog.Builder builder = new com.google.android.material.dialog.MaterialAlertDialogBuilder(MainActivity.this);
             builder.setTitle("请输入经度和纬度");
             View view = LayoutInflater.from(MainActivity.this).inflate(R.layout.location_input, null);
             builder.setView(view);
@@ -1114,8 +1106,16 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
                 if (TextUtils.isEmpty(dialog_lng_str) || TextUtils.isEmpty(dialog_lat_str)) {
                     GoUtils.DisplayToast(MainActivity.this,getResources().getString(R.string.app_error_input));
                 } else {
-                    double dialog_lng_double = Double.parseDouble(dialog_lng_str);
-                    double dialog_lat_double = Double.parseDouble(dialog_lat_str);
+                    double dialog_lng_double;
+                    double dialog_lat_double;
+                    try {
+                        dialog_lng_double = Double.parseDouble(dialog_lng_str);
+                        dialog_lat_double = Double.parseDouble(dialog_lat_str);
+                        if (!Double.isFinite(dialog_lng_double) || !Double.isFinite(dialog_lat_double))
+                            throw new NumberFormatException();
+                    } catch (NumberFormatException e) {
+                        GoUtils.DisplayToast(this, "请输入有效的经纬度数字"); return;
+                    }
 
                     if (dialog_lng_double > 180.0 || dialog_lng_double < -180.0) {
                         GoUtils.DisplayToast(MainActivity.this,  getResources().getString(R.string.app_error_longitude));
@@ -1126,7 +1126,7 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
                             if (rbBD.isChecked()) {
                                 mMarkLatLngMap = new LatLng(dialog_lat_double, dialog_lng_double);
                             } else {
-                                double[] bdLonLat = MapUtils.wgs2bd09(dialog_lat_double, dialog_lng_double);
+                                double[] bdLonLat = MapUtils.wgs2bd09(dialog_lng_double, dialog_lat_double);
                                 mMarkLatLngMap = new LatLng(bdLonLat[1], bdLonLat[0]);
                             }
                             mMarkName = "手动输入的坐标";
@@ -1144,7 +1144,6 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
 
             Button btnCancel = view.findViewById(R.id.input_position_cancel);
             btnCancel.setOnClickListener(v1 -> dialog.dismiss());
-        });
     }
 
     //标定选择的位置
@@ -1457,7 +1456,7 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
             }
         });
         mSearchHistoryList.setOnItemLongClickListener((parent, view, position, id) -> {
-            new AlertDialog.Builder(MainActivity.this)
+            new com.google.android.material.dialog.MaterialAlertDialogBuilder(MainActivity.this)
                     .setTitle("警告")//这里是表头的内容
                     .setMessage("确定要删除该项搜索记录吗?")//这里是中间显示的具体信息
                     .setPositiveButton("确定",(dialog, which) -> {

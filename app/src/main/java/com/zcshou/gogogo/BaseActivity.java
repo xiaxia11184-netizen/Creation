@@ -9,6 +9,6 @@ public class BaseActivity extends AppCompatActivity {
         ThemeColors.applyStyle(this);
         super.onCreate(savedInstanceState);
     }
-    public void applyAppColors() { ThemeColors.apply(this); }
+    public void applyAppColors() { ThemeColors.apply(this); RoundedUi.apply(this); }
     @Override protected void onResume() { super.onResume(); applyAppColors(); }
 }

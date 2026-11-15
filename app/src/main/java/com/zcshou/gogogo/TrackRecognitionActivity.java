@@ -62,7 +62,7 @@ public class TrackRecognitionActivity extends BaseActivity {
         setTitle("自动识别操场");
         if (getSupportActionBar() != null) getSupportActionBar().setDisplayHomeAsUpEnabled(true);
         status = findViewById(R.id.track_status);
-        status.setOnClickListener(v -> new AlertDialog.Builder(this).setTitle("操场识别状态")
+        status.setOnClickListener(v -> new com.google.android.material.dialog.MaterialAlertDialogBuilder(this).setTitle("操场识别状态")
                 .setMessage(status.getText()).setPositiveButton("知道了", null).show());
         radius = findViewById(R.id.track_radius);
         laps = findViewById(R.id.track_laps);
@@ -157,7 +157,7 @@ public class TrackRecognitionActivity extends BaseActivity {
                     names[i] = poi.name + "\n" + (poi.address == null ? "" : poi.address);
                 }
                 status.setText("找到 " + names.length + " 个候选地点，请选择实际带有跑道的操场。");
-                new AlertDialog.Builder(TrackRecognitionActivity.this).setTitle("选择附近操场")
+                new com.google.android.material.dialog.MaterialAlertDialogBuilder(TrackRecognitionActivity.this).setTitle("选择附近操场")
                         .setItems(names, (dialog, which) -> select(candidates.get(which)))
                         .setNegativeButton("取消", null).show();
             }
@@ -283,7 +283,7 @@ public class TrackRecognitionActivity extends BaseActivity {
         } catch (IllegalArgumentException e) { laps.setError("请输入1～100的整数圈数"); laps.requestFocus(); return; }
         double speed = RouteSpeed.fromSavedValue(PreferenceManager.getDefaultSharedPreferences(this)
                 .getString(RouteSpeed.PREFERENCE_KEY, null));
-        new AlertDialog.Builder(this).setTitle("确认跑道预览并开始移动")
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(this).setTitle("确认跑道预览并开始移动")
                 .setMessage(String.format(Locale.CHINA, "%s\n%d 圈，共约 %.1f 公里；沿用速度 %.2f 米/秒。\n定位会移到预览起点，跑完后停止。%s",
                         route.name, route.laps, route.lengthMeters * route.laps / 1000, speed,
                         CustomRouteStore.load(this) == null ? "" : "\n保存将替换上一条自定义路线。"))
