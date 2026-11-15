@@ -1,0 +1,71 @@
+package com.zcshou.gogogo;
+
+import android.content.Context;
+import android.content.res.ColorStateList;
+import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.Button;
+import android.widget.CompoundButton;
+import android.widget.EditText;
+import android.widget.RadioButton;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.appcompat.widget.Toolbar;
+import androidx.preference.PreferenceManager;
+import com.google.android.material.floatingactionbutton.FloatingActionButton;
+
+/** Apply palette overlays and refresh existing views without recreating a location-owning activity. */
+final class ThemeColors {
+    static final String KEY = "app_primary_palette";
+    static final String[] NAMES = {"青绿（默认）", "海蓝", "鸢紫", "玫粉", "琥珀", "岩灰"};
+    static final int[] COLORS = {0xff008577, 0xff1565c0, 0xff7040a0, 0xffad2865, 0xffb85c00, 0xff455a64};
+    private static final int[] STYLES = {R.style.PaletteGreen, R.style.PaletteBlue, R.style.PalettePurple,
+            R.style.PalettePink, R.style.PaletteOrange, R.style.PaletteSlate};
+    static int selected(Context context) {
+        int index = PreferenceManager.getDefaultSharedPreferences(context).getInt(KEY, 0);
+        return index >= 0 && index < COLORS.length ? index : 0;
+    }
+    static void applyStyle(Context context) { context.getTheme().applyStyle(STYLES[selected(context)], true); }
+    static void apply(AppCompatActivity activity) {
+        applyStyle(activity);
+        int color = COLORS[selected(activity)];
+        activity.getWindow().setStatusBarColor(Color.rgb((int) (Color.red(color) * .8),
+                (int) (Color.green(color) * .8), (int) (Color.blue(color) * .8)));
+        View decor = activity.getWindow().getDecorView();
+        decor.setSystemUiVisibility(decor.getSystemUiVisibility() & ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+        if (activity.getSupportActionBar() != null)
+            activity.getSupportActionBar().setBackgroundDrawable(new ColorDrawable(color));
+        tint(activity.findViewById(android.R.id.content), color);
+    }
+    private static void tint(View view, int color) {
+        if (view == null) return;
+        ColorStateList accent = new ColorStateList(new int[][]{
+                {-android.R.attr.state_enabled}, {android.R.attr.state_checked}, {}},
+                new int[]{0xffbdbdbd, color, 0xff757575});
+        if (view instanceof Toolbar) {
+            Toolbar bar = (Toolbar) view; bar.setBackgroundColor(color); bar.setTitleTextColor(Color.WHITE);
+        } else if (view.getId() == R.id.nav_header_root) view.setBackgroundColor(color);
+        else if (view instanceof FloatingActionButton) {
+            ((FloatingActionButton) view).setBackgroundTintList(ColorStateList.valueOf(color));
+        } else if (view instanceof CompoundButton) {
+            ((CompoundButton) view).setButtonTintList(accent);
+            if (view instanceof RadioButton) ((RadioButton) view).setTextColor(color);
+            if (view instanceof androidx.appcompat.widget.SwitchCompat) {
+                androidx.appcompat.widget.SwitchCompat toggle = (androidx.appcompat.widget.SwitchCompat) view;
+                toggle.setThumbTintList(accent);
+                toggle.setTrackTintList(new ColorStateList(new int[][]{
+                        {android.R.attr.state_checked}, {}}, new int[]{(color & 0x00ffffff) | 0x66000000, 0x44757575}));
+            }
+        } else if (view instanceof Button) {
+            view.setBackgroundTintList(new ColorStateList(new int[][]{{-android.R.attr.state_enabled}, {}},
+                    new int[]{0xffdddddd, color}));
+            ((Button) view).setTextColor(Color.WHITE);
+        } else if (view instanceof EditText) {
+            view.setBackgroundTintList(new ColorStateList(new int[][]{{android.R.attr.state_focused}, {}},
+                    new int[]{color, 0xff757575}));
+        }
+        if (view instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) view).getChildCount(); i++)
+            tint(((ViewGroup) view).getChildAt(i), color);
+    }
+}

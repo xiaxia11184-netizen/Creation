@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="PaletteGreen" parent="">
+        <item name="colorPrimary">#008577</item><item name="colorPrimaryDark">#006B60</item>
+        <item name="colorAccent">#008577</item><item name="colorControlActivated">#008577</item>
+    </style>
+    <style name="PaletteBlue" parent="">
+        <item name="colorPrimary">#1565C0</item><item name="colorPrimaryDark">#104F98</item>
+        <item name="colorAccent">#1565C0</item><item name="colorControlActivated">#1565C0</item>
+    </style>
+    <style name="PalettePurple" parent="">
+        <item name="colorPrimary">#7040A0</item><item name="colorPrimaryDark">#58327E</item>
+        <item name="colorAccent">#7040A0</item><item name="colorControlActivated">#7040A0</item>
+    </style>
+    <style name="PalettePink" parent="">
+        <item name="colorPrimary">#AD2865</item><item name="colorPrimaryDark">#892050</item>
+        <item name="colorAccent">#AD2865</item><item name="colorControlActivated">#AD2865</item>
+    </style>
+    <style name="PaletteOrange" parent="">
+        <item name="colorPrimary">#B85C00</item><item name="colorPrimaryDark">#914900</item>
+        <item name="colorAccent">#B85C00</item><item name="colorControlActivated">#B85C00</item>
+    </style>
+    <style name="PaletteSlate" parent="">
+        <item name="colorPrimary">#455A64</item><item name="colorPrimaryDark">#36474F</item>
+        <item name="colorAccent">#455A64</item><item name="colorControlActivated">#455A64</item>
+    </style>
+</resources>

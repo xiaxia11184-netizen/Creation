@@ -700,6 +700,7 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
             case HISTORY: startActivity(new Intent(this, HistoryActivity.class)); break;
             case JOYSTICK: startActivity(new Intent(this, SettingsActivity.class)); break;
             case CUSTOM_ICON: startActivity(new Intent(this, IconCustomizationActivity.class)); break;
+            case PRIMARY_COLOR: startActivity(new Intent(this, ThemeColorActivity.class)); break;
             case MOVE_CONTROLS: showRouteControls(); break;
             case MOVE_STOP: if (mServiceBinder != null) mServiceBinder.stopRoute(); break;
             case ROUTE_POINTS:

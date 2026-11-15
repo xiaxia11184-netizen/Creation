@@ -36,7 +36,7 @@
     <!-- https://stackoverflow.com/questions/26346727/android-material-design-button-styles-->
     <!-- Button -->
     <style name="AppTheme.Button" parent="Widget.AppCompat.Button.Colored">
-        <item name="colorButtonNormal">@color/colorAccent</item>
+        <item name="colorButtonNormal">?attr/colorAccent</item>
     </style>
 
 </resources>

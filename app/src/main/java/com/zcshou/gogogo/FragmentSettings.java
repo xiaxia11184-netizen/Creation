@@ -51,6 +51,10 @@ public class FragmentSettings extends PreferenceFragmentCompat {
     public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
         // Load the preferences from an XML resource
         addPreferencesFromResource(R.xml.preferences_main);
+        findPreference("setting_primary_color").setOnPreferenceClickListener(preference -> {
+            startActivity(new Intent(requireContext(), ThemeColorActivity.class));
+            return true;
+        });
 
         findPreference("setting_check_update").setOnPreferenceClickListener(preference -> {
             startActivity(new Intent(requireContext(), MainActivity.class).putExtra("settings_check_update", true));
