@@ -87,6 +87,7 @@ public class RouteEditorActivity extends BaseActivity {
         });
         findViewById(R.id.editor_cancel).setOnClickListener(v -> onBackPressed());
         findViewById(R.id.editor_save).setOnClickListener(v -> confirmRoute());
+        findViewById(R.id.editor_gesture).setVisibility(View.GONE);
         if (source == RoutePlan.Source.FREEHAND) setupDrawing(state);
         render();
     }
@@ -157,8 +158,11 @@ public class RouteEditorActivity extends BaseActivity {
     }
 
     private void updateSummary() {
+        double length = draft.lengthMeters();
+        if (closed != null && closed.isChecked() && draft.size() > 1)
+            length += draft.points().get(draft.size() - 1).distanceTo(draft.points().get(0));
         ((TextView) findViewById(R.id.editor_summary)).setText(String.format(Locale.CHINA,
-                "%d 个轨迹点 · %.1f 米（未保存）", draft.size(), draft.lengthMeters()));
+                "%d 个点 · %s %.1f 米 · 未保存", draft.size(), closed != null && closed.isChecked() ? "单圈" : "全程", length));
     }
 
     static LatLng toMap(RoutePoint point) {

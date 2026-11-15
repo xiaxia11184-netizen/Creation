@@ -62,6 +62,8 @@ public class TrackRecognitionActivity extends BaseActivity {
         setTitle("自动识别操场");
         if (getSupportActionBar() != null) getSupportActionBar().setDisplayHomeAsUpEnabled(true);
         status = findViewById(R.id.track_status);
+        status.setOnClickListener(v -> new AlertDialog.Builder(this).setTitle("操场识别状态")
+                .setMessage(status.getText()).setPositiveButton("知道了", null).show());
         radius = findViewById(R.id.track_radius);
         laps = findViewById(R.id.track_laps);
         ArrayAdapter<String> ranges = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item,

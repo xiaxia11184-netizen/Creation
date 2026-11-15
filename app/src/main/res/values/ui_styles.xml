@@ -1,5 +1,5 @@
 <resources>
- <style name="UiAction" parent="Widget.AppCompat.Button.Colored"><item name="android:textAllCaps">false</item><item name="android:textSize">14sp</item><item name="android:minHeight">48dp</item></style>
+ <style name="UiAction" parent="Widget.MaterialComponents.Button"><item name="cornerRadius">14dp</item><item name="android:textAllCaps">false</item><item name="android:textSize">14sp</item><item name="android:minHeight">48dp</item></style>
  <style name="UiHeading"><item name="android:textSize">20sp</item><item name="android:textStyle">bold</item><item name="android:textColor">#172B3A</item></style>
  <style name="UiCaption"><item name="android:textSize">12sp</item><item name="android:textColor">#607080</item><item name="android:lineSpacingExtra">3dp</item></style>
  <style name="UiBottomSheet" parent="Theme.MaterialComponents.Light.BottomSheetDialog"><item name="bottomSheetStyle">@style/UiSheetSurface</item><item name="colorPrimary">@color/colorPrimary</item><item name="colorAccent">@color/colorAccent</item></style>

@@ -20,7 +20,6 @@ final class FeatureMenu extends LinearLayout {
         item(mock, "启动／停止定位", Action.MOCK_TOGGLE, action);
         item(mock, "一键回到真实位置", Action.REAL_LOCATION, action);
         item(mock, "位置历史", Action.HISTORY, action);
-        item(mock, "悬浮摇杆开关", Action.JOYSTICK, action);
         LinearLayout movement = group(features, "自动移动", 1, false);
         item(movement, "路线播放与速度设置", Action.MOVE_CONTROLS, action);
         item(movement, "停止自动移动", Action.MOVE_STOP, action);
@@ -28,9 +27,6 @@ final class FeatureMenu extends LinearLayout {
         item(custom, "取点形成路线", Action.ROUTE_POINTS, action);
         item(custom, "手动画线", Action.ROUTE_FREEHAND, action);
         item(custom, "自动识别操场", Action.ROUTE_TRACK, action);
-        LinearLayout appearance = group(features, "个性化", 1, false);
-        item(appearance, "自定义桌面图标", Action.CUSTOM_ICON, action);
-        item(appearance, "更改主色调", Action.PRIMARY_COLOR, action);
     }
     private LinearLayout group(LinearLayout parent, String name, int depth, boolean expanded) {
         TextView title = row(name, depth);
@@ -61,6 +57,7 @@ final class FeatureMenu extends LinearLayout {
         int unit = (int) (getResources().getDisplayMetrics().density * 16);
         view.setText(text);
         view.setTextSize(16);
+        if (depth < 2) view.setTypeface(null, android.graphics.Typeface.BOLD);
         view.setTextColor(0xff263238);
         view.setGravity(android.view.Gravity.CENTER_VERTICAL);
         view.setMinHeight(unit * 3);

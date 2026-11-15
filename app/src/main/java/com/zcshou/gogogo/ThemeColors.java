@@ -44,7 +44,12 @@ final class ThemeColors {
                 {-android.R.attr.state_enabled}, {android.R.attr.state_checked}, {}},
                 new int[]{0xffbdbdbd, color, 0xff757575});
         if (view instanceof Toolbar) {
-            Toolbar bar = (Toolbar) view; bar.setBackgroundColor(color); bar.setTitleTextColor(Color.WHITE);
+            Toolbar bar = (Toolbar) view;
+            android.graphics.drawable.GradientDrawable surface = new android.graphics.drawable.GradientDrawable();
+            surface.setColor(color); surface.setCornerRadius(20 * view.getResources().getDisplayMetrics().density);
+            bar.setBackground(surface); bar.setTitleTextColor(Color.WHITE);
+            if (bar.getNavigationIcon() != null) bar.getNavigationIcon().mutate().setTint(Color.WHITE);
+            if (bar.getOverflowIcon() != null) bar.getOverflowIcon().mutate().setTint(Color.WHITE);
         } else if (view.getId() == R.id.nav_header_root) view.setBackgroundColor(color);
         else if (view instanceof FloatingActionButton) {
             ((FloatingActionButton) view).setBackgroundTintList(ColorStateList.valueOf(color));
@@ -60,7 +65,8 @@ final class ThemeColors {
         } else if (view instanceof Button) {
             view.setBackgroundTintList(new ColorStateList(new int[][]{{-android.R.attr.state_enabled}, {}},
                     new int[]{0xffdddddd, color}));
-            ((Button) view).setTextColor(Color.WHITE);
+            ((Button) view).setTextColor(new ColorStateList(new int[][]{{-android.R.attr.state_enabled}, {}},
+                    new int[]{0xff71808d, Color.WHITE}));
         } else if (view instanceof EditText) {
             view.setBackgroundTintList(new ColorStateList(new int[][]{{android.R.attr.state_focused}, {}},
                     new int[]{color, 0xff757575}));

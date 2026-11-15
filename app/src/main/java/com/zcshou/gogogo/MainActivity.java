@@ -459,6 +459,7 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
         Button stop = controls.findViewById(R.id.route_stop);
         com.google.android.material.bottomsheet.BottomSheetDialog dialog =
                 new com.google.android.material.bottomsheet.BottomSheetDialog(this, R.style.UiBottomSheet);
+        ThemeColors.applyStyle(dialog.getContext());
         dialog.setContentView(controls);
         controls.findViewById(R.id.route_sheet_close).setOnClickListener(v -> dialog.dismiss());
         mRouteDialog = dialog;
@@ -593,7 +594,7 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
         View dock = findViewById(R.id.route_dock);
         boolean visible = isMockServStart && !points.isEmpty();
         dock.setVisibility(View.VISIBLE);
-        ((Button) findViewById(R.id.dock_location)).setText(isMockServStart ? (mMarkLatLngMap == null ? "模拟定位中" : "传送到选点") : "开始定位");
+        ((Button) findViewById(R.id.dock_location)).setText(isMockServStart ? (mMarkLatLngMap == null ? "选新位置" : "传送到选点") : "开始定位");
         ((Button) findViewById(R.id.route_dock_settings)).setText(visible ? "路线/速度" : "自动移动");
         findViewById(R.id.route_dock_stop).setEnabled(isMockServStart);
         ((Button) findViewById(R.id.route_dock_stop)).setText("停止定位");
@@ -639,7 +640,17 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
 
     private void showLocationState(String title, String detail) {
         TextView state = findViewById(R.id.main_location_state);
-        if (!title.contentEquals(state.getText())) state.setText(title);
+        if (!title.contentEquals(state.getText())) {
+            state.setText(title);
+            int color = title.equals("真实定位") ? 0xff087f5b : title.equals("自动移动中") ? 0xffb45309
+                    : title.equals("已暂停") ? 0xff946200 : title.equals("模拟定位中") ? 0xff7040a0 : 0xff526575;
+            android.graphics.drawable.GradientDrawable badge = new android.graphics.drawable.GradientDrawable();
+            badge.setColor((color & 0x00ffffff) | 0x14000000);
+            badge.setCornerRadius(8 * getResources().getDisplayMetrics().density);
+            state.setBackground(badge); state.setTextColor(color);
+            int padding = (int) (6 * getResources().getDisplayMetrics().density);
+            state.setPadding(padding, padding / 2, padding, padding / 2);
+        }
         TextView explanation = findViewById(R.id.main_location_detail);
         if (!detail.contentEquals(explanation.getText())) explanation.setText(detail);
     }
@@ -688,17 +699,6 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
             if (id == R.id.nav_settings) {
                 Intent intent = new Intent(MainActivity.this, SettingsActivity.class);
                 startActivity(intent);
-            } else if (id == R.id.nav_dev) {
-                if (!GoUtils.isDeveloperOptionsEnabled(this)) {
-                    GoUtils.DisplayToast(this, getResources().getString(R.string.app_error_dev));
-                } else {
-                    try {
-                        Intent intent = new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS);
-                        startActivity(intent);
-                    } catch (Exception e) {
-                        GoUtils.DisplayToast(this, getResources().getString(R.string.app_error_dev));
-                    }
-                }
             }
 
             DrawerLayout drawer = findViewById(R.id.drawer_layout);
@@ -790,11 +790,31 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
     private void initMap() {
         // 地图初始化
         mMapView = findViewById(R.id.bdMapView);
+        MapWorkspace.reserveFooter(mMapView, findViewById(R.id.route_dock));
         mMapView.showZoomControls(false);
         mBaiduMap = mMapView.getMap();
-        mRouteOverlay = new RouteMapOverlay(mBaiduMap);
+        mRouteOverlay = new RouteMapOverlay(this, mBaiduMap);
         findViewById(R.id.main_real_location).setOnClickListener(v -> returnToRealLocation());
-        findViewById(R.id.dock_location).setOnClickListener(v -> doGoLocation(mButtonStart));
+        findViewById(R.id.dock_location).setOnClickListener(v -> {
+            if (isMockServStart && mMarkLatLngMap == null) GoUtils.DisplayToast(this, "在地图点击新位置，再点击传送");
+            else doGoLocation(mButtonStart);
+        });
+        View.OnTouchListener expandGesture = new View.OnTouchListener() {
+            private float downY;
+            @Override public boolean onTouch(View view, android.view.MotionEvent event) {
+                if (event.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) { downY = event.getY(); return true; }
+                if (event.getActionMasked() == android.view.MotionEvent.ACTION_UP) {
+                    if (downY - event.getY() > 32 * getResources().getDisplayMetrics().density) showRouteControls();
+                    else view.performClick();
+                    return true;
+                }
+                return true;
+            }
+        };
+        findViewById(R.id.route_dock_handle).setOnClickListener(v -> showRouteControls());
+        findViewById(R.id.route_dock_handle).setOnTouchListener(expandGesture);
+        findViewById(R.id.route_dock_status).setOnClickListener(v -> showRouteControls());
+        findViewById(R.id.route_dock_status).setOnTouchListener(expandGesture);
         findViewById(R.id.route_dock_settings).setOnClickListener(v -> showRouteControls());
         findViewById(R.id.route_dock_pause).setOnClickListener(v -> {
             if (mServiceBinder == null) return;
