@@ -18,19 +18,22 @@ import android.os.Binder;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
-import android.os.HandlerThread;
 import android.os.IBinder;
-import android.os.Message;
-import android.os.Process;
+import android.os.Looper;
 import android.os.SystemClock;
 
-import androidx.annotation.NonNull;
 import androidx.core.app.NotificationCompat;
+import androidx.annotation.MainThread;
 
 import com.elvishew.xlog.XLog;
 import com.zcshou.gogogo.MainActivity;
 import com.zcshou.gogogo.R;
 import com.zcshou.joystick.JoyStick;
+import com.zcshou.route.DemoRoute;
+import com.zcshou.route.RoutePlayer;
+import com.zcshou.route.RoutePoint;
+
+import java.util.List;
 
 public class ServiceGo extends Service {
     // 定位相关变量
@@ -42,12 +45,24 @@ public class ServiceGo extends Service {
     private double mCurLng = DEFAULT_LNG;
     private double mCurAlt = DEFAULT_ALT;
     private float mCurBea = DEFAULT_BEA;
-    private double mSpeed = 1.2;        /* 默认的速度，单位 m/s */
-    private static final int HANDLER_MSG_ID = 0;
-    private static final String SERVICE_GO_HANDLER_NAME = "ServiceGoLocation";
+    private double mSpeed = 0;        /* 当前位置的实际速度，单位 m/s */
+    private static final long LOCATION_INTERVAL_MS = 100;
     private LocationManager mLocManager;
-    private HandlerThread mLocHandlerThread;
-    private Handler mLocHandler;
+    // Binder calls, joystick callbacks and location ticks share the main looper.
+    private final Handler mLocHandler = new Handler(Looper.getMainLooper());
+    private final RoutePlayer mRoutePlayer = new RoutePlayer();
+    private long mLastRouteTime;
+    private boolean mRouteOwnsLocation;
+    private final Runnable mLocationTick = new Runnable() {
+        @Override
+        public void run() {
+            if (isStop) return;
+            updateRoute();
+            setLocationNetwork();
+            setLocationGPS();
+            mLocHandler.postDelayed(this, LOCATION_INTERVAL_MS);
+        }
+    };
     private boolean isStop = false;
     // 通知栏消息
     private static final int SERVICE_GO_NOTE_ID = 1;
@@ -78,29 +93,34 @@ public class ServiceGo extends Service {
         removeTestProviderGPS();
         addTestProviderGPS();
 
-        initGoLocation();
-
         initNotification();
 
         initJoyStick();
+
+        mLocHandler.postDelayed(mLocationTick, LOCATION_INTERVAL_MS);
     }
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        if (intent == null) {
+            stopSelf();
+            return START_NOT_STICKY;
+        }
+        stopRoute();
         mCurLng = intent.getDoubleExtra(MainActivity.LNG_MSG_ID, DEFAULT_LNG);
         mCurLat = intent.getDoubleExtra(MainActivity.LAT_MSG_ID, DEFAULT_LAT);
         mCurAlt = intent.getDoubleExtra(MainActivity.ALT_MSG_ID, DEFAULT_ALT);
 
         mJoyStick.setCurrentPosition(mCurLng, mCurLat, mCurAlt);
 
-        return super.onStartCommand(intent, flags, startId);
+        return START_NOT_STICKY;
     }
 
     @Override
     public void onDestroy() {
         isStop = true;
-        mLocHandler.removeMessages(HANDLER_MSG_ID);
-        mLocHandlerThread.quit();
+        mLocHandler.removeCallbacksAndMessages(null);
+        mRoutePlayer.stop();
 
         mJoyStick.destroy();
 
@@ -153,6 +173,7 @@ public class ServiceGo extends Service {
         mJoyStick.setListener(new JoyStick.JoyStickClickListener() {
             @Override
             public void onMoveInfo(double speed, double disLng, double disLat, double angle) {
+                if (mRouteOwnsLocation) return;
                 mSpeed = speed;
                 // 根据当前的经纬度和距离，计算下一个经纬度
                 // Latitude: 1 deg = 110.574 km // 纬度的每度的距离大约为 110.574km
@@ -165,6 +186,9 @@ public class ServiceGo extends Service {
 
             @Override
             public void onPositionInfo(double lng, double lat, double alt) {
+                stopRoute();
+                mJoyStick.stopMotion();
+                mSpeed = 0;
                 mCurLng = lng;
                 mCurLat = lat;
                 mCurAlt = alt;
@@ -173,33 +197,38 @@ public class ServiceGo extends Service {
         mJoyStick.show();
     }
 
-    private void initGoLocation() {
-        // 创建 HandlerThread 实例，第一个参数是线程的名字
-        mLocHandlerThread = new HandlerThread(SERVICE_GO_HANDLER_NAME, Process.THREAD_PRIORITY_FOREGROUND);
-        // 启动 HandlerThread 线程
-        mLocHandlerThread.start();
-        // Handler 对象与 HandlerThread 的 Looper 对象的绑定
-        mLocHandler = new Handler(mLocHandlerThread.getLooper()) {
-            // 这里的Handler对象可以看作是绑定在HandlerThread子线程中，所以handlerMessage里的操作是在子线程中运行的
-            @Override
-            public void handleMessage(@NonNull Message msg) {
-                try {
-                    Thread.sleep(100);
+    private void updateRoute() {
+        long now = SystemClock.elapsedRealtimeNanos();
+        if (mRouteOwnsLocation) {
+            mRoutePlayer.advance((now - mLastRouteTime) / 1_000_000_000.0);
+            applyRoutePosition();
+            if (!mRoutePlayer.isActive()) releaseRouteControl();
+        }
+        mLastRouteTime = now;
+    }
 
-                    if (!isStop) {
-                        setLocationNetwork();
-                        setLocationGPS();
+    private void applyRoutePosition() {
+        RoutePlayer.Snapshot snapshot = mRoutePlayer.snapshot();
+        if (snapshot.position == null) return;
+        mCurLat = snapshot.position.latitude;
+        mCurLng = snapshot.position.longitude;
+        mCurAlt = snapshot.position.altitude;
+        mCurBea = (float) snapshot.bearingDegrees;
+        mSpeed = snapshot.speedMetersPerSecond;
+    }
 
-                        sendEmptyMessage(HANDLER_MSG_ID);
-                    }
-                } catch (InterruptedException e) {
-                    XLog.e("SERVICEGO: ERROR - handleMessage");
-                    Thread.currentThread().interrupt();
-                }
-            }
-        };
+    private void releaseRouteControl() {
+        mRouteOwnsLocation = false;
+        mSpeed = 0;
+        mJoyStick.setCurrentPosition(mCurLng, mCurLat, mCurAlt);
+        mJoyStick.show();
+    }
 
-        mLocHandler.sendEmptyMessage(HANDLER_MSG_ID);
+    private void stopRoute() {
+        if (!mRouteOwnsLocation) return;
+        updateRoute();
+        mRoutePlayer.stop();
+        if (mRouteOwnsLocation) releaseRouteControl();
     }
 
     private void removeTestProviderGPS() {
@@ -313,7 +342,7 @@ public class ServiceGo extends Service {
             String action = intent.getAction();
             if (action != null) {
                 if (action.equals(SERVICE_GO_NOTE_ACTION_JOYSTICK_SHOW)) {
-                    mJoyStick.show();
+                    if (!mRouteOwnsLocation) mJoyStick.show();
                 }
 
                 if (action.equals(SERVICE_GO_NOTE_ACTION_JOYSTICK_HIDE)) {
@@ -323,14 +352,56 @@ public class ServiceGo extends Service {
         }
     }
 
+    @MainThread
     public class ServiceGoBinder extends Binder {
         public void setPosition(double lng, double lat, double alt) {
-            mLocHandler.removeMessages(HANDLER_MSG_ID);
+            stopRoute();
+            mJoyStick.stopMotion();
+            mSpeed = 0;
             mCurLng = lng;
             mCurLat = lat;
             mCurAlt = alt;
-            mLocHandler.sendEmptyMessage(HANDLER_MSG_ID);
             mJoyStick.setCurrentPosition(mCurLng, mCurLat, mCurAlt);
+        }
+
+        /** WGS84 route, speed in m/s. Future editors/importers plug in here. Main-thread API. */
+        public void startRoute(List<RoutePoint> points, double metersPerSecond) {
+            mRoutePlayer.start(points, metersPerSecond);
+            mRouteOwnsLocation = true;
+            mJoyStick.stopMotion();
+            mJoyStick.hide();
+            mLastRouteTime = SystemClock.elapsedRealtimeNanos();
+            applyRoutePosition();
+            setLocationNetwork();
+            setLocationGPS();
+        }
+
+        public void startDemoRoute() {
+            startRoute(DemoRoute.around(new RoutePoint(mCurLat, mCurLng, mCurAlt)), 1.2);
+        }
+
+        public void pauseRoute() {
+            if (!mRouteOwnsLocation) return;
+            updateRoute();
+            mRoutePlayer.pause();
+            applyRoutePosition();
+            setLocationNetwork();
+            setLocationGPS();
+        }
+
+        public void resumeRoute() {
+            mLastRouteTime = SystemClock.elapsedRealtimeNanos();
+            mRoutePlayer.resume();
+        }
+
+        public void stopRoute() {
+            ServiceGo.this.stopRoute();
+            setLocationNetwork();
+            setLocationGPS();
+        }
+
+        public RoutePlayer.Snapshot getRouteSnapshot() {
+            return mRoutePlayer.snapshot();
         }
     }
 }

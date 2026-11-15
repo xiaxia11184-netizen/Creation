@@ -212,6 +212,7 @@ public class JoyStick extends View {
     }
 
     public void destroy() {
+        stopMotion();
         if (mMapLayout.getParent() != null) {
             mWindowManager.removeViewImmediate(mMapLayout);
         }
@@ -230,6 +231,12 @@ public class JoyStick extends View {
 
     public void setListener(JoyStickClickListener mListener) {
         this.mListener = mListener;
+    }
+
+    public void stopMotion() {
+        mTimer.cancel();
+        isMove = false;
+        mR = 0;
     }
 
     private void initWindowManager() {
@@ -373,6 +380,7 @@ public class JoyStick extends View {
         if (r <= 0) {
             mTimer.cancel();
             isMove = false;
+            mListener.onMoveInfo(0, 0, 0, 90.0F - mAngle);
         } else {
             mAngle = angle;
             mR = r;

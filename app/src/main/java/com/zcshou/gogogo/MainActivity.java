@@ -19,6 +19,8 @@ import android.hardware.SensorEventListener;
 import android.hardware.SensorManager;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.IBinder;
 import android.provider.Settings;
 import android.text.TextUtils;
@@ -92,6 +94,7 @@ import java.util.List;
 import java.util.Map;
 
 import com.zcshou.service.ServiceGo;
+import com.zcshou.route.RoutePlayer;
 import com.zcshou.database.DataBaseHistoryLocation;
 import com.zcshou.database.DataBaseHistorySearch;
 import com.zcshou.utils.ShareUtils;
@@ -147,6 +150,7 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
     private ServiceGo.ServiceGoBinder mServiceBinder;
     private ServiceConnection mConnection;
     private FloatingActionButton mButtonStart;
+    private AlertDialog mRouteDialog;
     /*============================== 历史记录 相关 ==============================*/
     private SQLiteDatabase mLocationHistoryDB;
     private SQLiteDatabase mSearchHistoryDB;
@@ -201,7 +205,7 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
 
             @Override
             public void onServiceDisconnected(ComponentName name) {
-
+                mServiceBinder = null;
             }
         };
 
@@ -242,6 +246,7 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
     @Override
     protected void onDestroy() {
         XLog.i("MainActivity: onDestroy");
+        if (mRouteDialog != null) mRouteDialog.dismiss();
 
         if (isMockServStart) {
             unbindService(mConnection); // 解绑服务，服务要记得解绑，不要造成内存泄漏
@@ -381,6 +386,87 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
         });
 
         return true;
+    }
+
+    @Override
+    public boolean onOptionsItemSelected(@NonNull MenuItem item) {
+        if (item.getItemId() == R.id.action_route) {
+            showRouteControls();
+            return true;
+        }
+        return super.onOptionsItemSelected(item);
+    }
+
+    private void showRouteControls() {
+        if (!isMockServStart || mServiceBinder == null) {
+            GoUtils.DisplayToast(this, getString(R.string.route_needs_location));
+            return;
+        }
+        if (mRouteDialog != null && mRouteDialog.isShowing()) return;
+        View controls = getLayoutInflater().inflate(R.layout.route_controls, null);
+        TextView status = controls.findViewById(R.id.route_status);
+        Button start = controls.findViewById(R.id.route_start);
+        Button pauseResume = controls.findViewById(R.id.route_pause_resume);
+        Button stop = controls.findViewById(R.id.route_stop);
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle(R.string.route_title)
+                .setView(controls)
+                .setPositiveButton(R.string.route_close, null)
+                .create();
+        mRouteDialog = dialog;
+        Handler handler = new Handler(Looper.getMainLooper());
+        Runnable refresh = new Runnable() {
+            @Override
+            public void run() {
+                boolean connected = isMockServStart && mServiceBinder != null;
+                if (!connected) {
+                    status.setText(R.string.route_service_unavailable);
+                    start.setEnabled(false);
+                    pauseResume.setEnabled(false);
+                    stop.setEnabled(false);
+                } else {
+                    RoutePlayer.Snapshot snapshot = mServiceBinder.getRouteSnapshot();
+                    int stateText;
+                    switch (snapshot.state) {
+                        case RUNNING: stateText = R.string.route_running; break;
+                        case PAUSED: stateText = R.string.route_paused; break;
+                        case COMPLETED: stateText = R.string.route_completed; break;
+                        case STOPPED: stateText = R.string.route_stopped; break;
+                        default: stateText = R.string.route_idle;
+                    }
+                    status.setText(getString(R.string.route_progress, getString(stateText),
+                            snapshot.traveledMeters, snapshot.totalMeters, snapshot.speedMetersPerSecond));
+                    boolean active = snapshot.state == RoutePlayer.State.RUNNING
+                            || snapshot.state == RoutePlayer.State.PAUSED;
+                    start.setEnabled(!active);
+                    pauseResume.setEnabled(active);
+                    stop.setEnabled(active);
+                    pauseResume.setText(snapshot.state == RoutePlayer.State.PAUSED
+                            ? R.string.route_resume : R.string.route_pause);
+                }
+                handler.postDelayed(this, 500);
+            }
+        };
+        start.setOnClickListener(v -> {
+            if (mServiceBinder != null) mServiceBinder.startDemoRoute();
+        });
+        pauseResume.setOnClickListener(v -> {
+            if (mServiceBinder == null) return;
+            if (mServiceBinder.getRouteSnapshot().state == RoutePlayer.State.PAUSED) {
+                mServiceBinder.resumeRoute();
+            } else {
+                mServiceBinder.pauseRoute();
+            }
+        });
+        stop.setOnClickListener(v -> {
+            if (mServiceBinder != null) mServiceBinder.stopRoute();
+        });
+        dialog.setOnDismissListener(d -> {
+            handler.removeCallbacksAndMessages(null);
+            mRouteDialog = null;
+        });
+        dialog.show();
+        refresh.run();
     }
 
     @Override
@@ -650,10 +736,12 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
         //可选，默认false，设置是否需要POI结果，可以在BDLocation.getPoiList里得到
         locationOption.setIsNeedLocationPoiList(false);
         //可选，默认false，设置是否收集CRASH信息，默认收集
-        locationOption.setIgnoreCacheException(true);
+        locationOption.SetIgnoreCacheException(true);
         //可选，默认false，设置是否开启Gps定位
         //locationOption.setOpenGps(true);
         locationOption.setOpenGnss(true);
+        // This app must display its own mock fixes while testing route playback.
+        locationOption.setEnableSimulateGnss(true);
         //可选，默认false，设置定位时是否需要海拔信息，默认不需要，除基础定位版本都可用
         locationOption.setIsNeedAltitude(false);
         return locationOption;
@@ -807,6 +895,7 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
         Intent serviceGoIntent = new Intent(MainActivity.this, ServiceGo.class);
         stopService(serviceGoIntent);
         isMockServStart = false;
+        mServiceBinder = null;
     }
 
     private void doGoLocation(View v) {

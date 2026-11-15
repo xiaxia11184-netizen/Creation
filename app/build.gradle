@@ -4,6 +4,10 @@ plugins {
     id "com.google.android.libraries.mapsplatform.secrets-gradle-plugin"
 }
 
+secrets {
+    defaultPropertiesFileName = 'maps.defaults.properties'
+}
+
 android {
     ndkVersion = '26.2.11394342'
     compileSdk = 32

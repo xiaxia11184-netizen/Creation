@@ -7,13 +7,26 @@
 - 地图选点、地点搜索和经纬度输入。
 - 模拟定位服务、悬浮摇杆和移动速度设置。
 - 位置历史、设置、首次使用引导及所需界面资源。
-- 尚未在本机完成编译和手机验证；预设路线自动移动是后续需求，不视为现有已验收功能。
+- 预设路线自动移动：依次经过轨迹点、匀速前进，支持暂停、继续、停止和进度显示。
+- 已完成 Debug APK 编译及本地单元测试；尚未做真机定位验证。
+
+## 自动移动
+
+先在地图上选择位置并启动模拟定位，再打开右上角菜单中的“自动移动”。当前提供临时示例：从当前模拟位置出发，向东、北、西各走约 40 米，再返回起点，默认速度 1.2 米/秒，总长约 160 米。
+
+- 暂停、停止和到达终点后保持当前位置，报告速度为 0；停止后可重新开始示例路线。
+- 自动移动期间隐藏并暂停摇杆，避免同时改变坐标；结束后恢复摇杆。关闭控制面板或把应用放到后台不会主动停止路线。
+- 手动传送或停止模拟定位会结束路线。路线只保存在内存中，服务或进程退出后不自动续跑；锁屏及后台运行的实际效果需要真机验证。
+- 轨迹预定方式留到下一步，本版不包含路线编辑、导入、道路规划或自动循环。
+
+后续接入点为 `ServiceGo.ServiceGoBinder.startRoute(List<RoutePoint>, double)`：所有调用在主线程执行，坐标使用 WGS84，速度单位为米/秒；`RoutePoint` 的参数顺序为纬度、经度、海拔。地图 BD09 坐标需要先转换。路线从首点开始，未来输入模块需要明确衔接当前位置的方式。`RoutePlayer` 独立于 Android，按实际经过时间沿相邻点间的球面短路径推进，不依赖地图服务计算路线。
 
 ## 目录
 
 | 路径 | 用途 |
 | --- | --- |
 | `app/src/main/java/com/zcshou/service/` | 模拟定位服务 |
+| `app/src/main/java/com/zcshou/route/` | 轨迹点、路线播放引擎和临时示例 |
 | `app/src/main/java/com/zcshou/joystick/` | 悬浮摇杆和方向控制 |
 | `app/src/main/java/com/zcshou/gogogo/` | 地图、主界面和设置 |
 | `app/src/main/java/com/zcshou/database/` | 历史记录 |
@@ -24,17 +37,21 @@
 
 ## 构建条件
 
-以仓库配置为准：JDK 17、Gradle Wrapper 8.13、Android SDK Platform 32、Build Tools 36.0.0；NDK 配置为 26.2.11394342。当前应用设置为 `minSdkVersion 27`、`targetSdkVersion 32`，只包含 ARM64 原生库。实际设备兼容性需要实测。
+已在本机安装并使用 JDK 17、Gradle 8.13、Android SDK Platform 32、Build Tools 36.0.0 和 ADB。JDK、SDK 路径记录在用户环境变量 `JAVA_HOME`、`ANDROID_HOME` 和未跟踪的 `local.properties` 中。NDK 配置为 26.2.11394342，但本次 Debug 构建未安装 NDK，直接打包现有原生库。应用设置为 `minSdkVersion 27`、`targetSdkVersion 32`，只包含 ARM64 原生库。实际设备兼容性需要实测。
 
-根目录的 `local.properties` 保存本机 SDK 路径以及 `MAPS_API_KEY`、`MAPS_SAFE_CODE`，不提交到 Git。地图配置需要与实际包名、签名匹配。
+根目录的 `local.properties` 保存本机 SDK 路径以及 `MAPS_API_KEY`、`MAPS_SAFE_CODE`，不提交到 Git。地图配置需要与实际包名、签名匹配。`maps.defaults.properties` 中的 `UNCONFIGURED` 仅供无密钥时编译，不能用于真实地图鉴权；真机地图测试前必须填入有效配置。
 
-环境准备好后，在 VS Code 的 PowerShell 终端运行：
+VS Code 按 Ctrl+Shift+B 可执行测试和 Debug 构建，也可在 PowerShell 终端运行：
 
 ```powershell
-.\gradlew.bat assembleDebug
+.\tools\build.ps1
 ```
 
-连接调试手机后可使用 `installDebug` 安装。现有两个测试是上游示例，不代表定位功能已经得到测试覆盖。`.github/workflows/build-check.yml` 保留为构建检查入口，在个人 GitHub 仓库中仍需配置地图相关 Secrets 并验证运行。
+脚本读取用户环境变量和当前 Windows 系统代理，调用 Gradle Wrapper。APK 输出为 `app/build/outputs/apk/debug/Go_1.12.3_arm64-v8a_debug.apk`。连接调试手机后可通过 Gradle 的 `installDebug` 安装。
+
+本次 `testDebugUnitTest` 和 `assembleDebug` 均通过：12 项路线测试覆盖匀速推进、转弯、多段跨越、暂停继续、停止、到站、重复点、时间精度、跨日期变更线、参数校验及路线重启，另有 1 项上游示例测试。测试报告位于 `app/build/reports/tests/testDebugUnitTest/index.html`。Android 服务在真机上的实际定位输出、后台运行和目标应用兼容性尚未验证。
+
+`.github/workflows/build-check.yml` 保留为构建检查入口，个人 GitHub 仓库中的运行尚未验证。
 
 ## Git 与来源
 
