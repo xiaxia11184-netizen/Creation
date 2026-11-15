@@ -8,6 +8,8 @@ import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.CheckBox;
 import android.widget.TextView;
+import android.widget.EditText;
+import android.text.InputType;
 import androidx.appcompat.app.AlertDialog;
 import com.baidu.mapapi.map.BaiduMap;
 import com.baidu.mapapi.map.CircleOptions;
@@ -41,6 +43,8 @@ public class RouteEditorActivity extends BaseActivity {
     private RouteDrawingView drawing;
     private boolean drawingMode = true;
     private boolean strokeLimitReported;
+    private String lapDraft = "1";
+    private EditText lapInput;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -69,6 +73,7 @@ public class RouteEditorActivity extends BaseActivity {
                 : state.getDouble("center_lon"));
         map.setMapStatus(MapStatusUpdateFactory.newLatLngZoom(center, state == null ? 18 : state.getFloat("zoom")));
         if (state != null) {
+            lapDraft = state.getString("lap_count", "1");
             draft.restore(state.getDoubleArray("points"), state.getIntArray("undo"));
             closed.setChecked(state.getBoolean("closed"));
         }
@@ -166,16 +171,50 @@ public class RouteEditorActivity extends BaseActivity {
             List<RoutePoint> points = new ArrayList<>(draft.points());
             if (closed.isChecked() && points.size() > 1
                     && points.get(0).distanceTo(points.get(points.size() - 1)) > 0.01) points.add(points.get(0));
-            RoutePlan route = new RoutePlan(points, source, getTitle().toString(), 1);
-            new AlertDialog.Builder(this).setTitle("确认保存预览路线")
-                    .setMessage(String.format(Locale.CHINA, "共 %d 点，约 %.1f 米。保存后可在自动移动中播放。%s",
-                            route.points.size(), route.lengthMeters,
+            RoutePlan preview = new RoutePlan(points, source, getTitle().toString(), 1);
+            boolean loop = closed.isChecked();
+            lapInput = null;
+            AlertDialog.Builder builder = new AlertDialog.Builder(this)
+                    .setTitle(loop ? "闭环路线要跑几圈？" : "确认保存预览路线")
+                    .setMessage(String.format(Locale.CHINA, "共 %d 点，%s约 %.1f 米。%s%s",
+                            preview.points.size(), loop ? "单圈" : "全程", preview.lengthMeters,
+                            loop ? "请输入1～100圈，沿用已设置速度，跑完后停止。" : "保存后可在自动移动中播放。",
                             CustomRouteStore.load(this) == null ? "" : "\n将替换上一条自定义路线。"))
-                    .setNegativeButton("继续编辑", null).setPositiveButton("保存", (d, which) -> {
-                        if (!CustomRouteStore.save(this, route)) { GoUtils.DisplayToast(this, "保存失败，请重试"); return; }
-                        setResult(RESULT_OK);
-                        finish();
-                    }).show();
+                    .setNegativeButton("继续编辑", null).setPositiveButton("保存", null);
+            if (loop) {
+                lapInput = new EditText(this);
+                lapInput.setInputType(InputType.TYPE_CLASS_NUMBER);
+                lapInput.setSingleLine(true);
+                lapInput.setSelectAllOnFocus(true);
+                lapInput.setHint("圈数（1～100）");
+                lapInput.setContentDescription("闭环圈数");
+                lapInput.setText(lapDraft);
+                android.widget.FrameLayout container = new android.widget.FrameLayout(this);
+                int padding = (int) (24 * getResources().getDisplayMetrics().density);
+                container.setPadding(padding, 0, padding, 0);
+                container.addView(lapInput);
+                builder.setView(container);
+            }
+            EditText countInput = lapInput;
+            AlertDialog dialog = builder.create();
+            dialog.setOnDismissListener(d -> { if (countInput != null) lapDraft = countInput.getText().toString(); });
+            dialog.setOnShowListener(d -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+                try {
+                    int count = loop ? Integer.parseInt(countInput.getText().toString().trim()) : 1;
+                    if (count < 1 || count > RoutePlan.MAX_LAPS) throw new IllegalArgumentException("请输入1～100的整数圈数");
+                    RoutePlan route = new RoutePlan(points, source, preview.name, count);
+                    if (!CustomRouteStore.save(this, route)) { GoUtils.DisplayToast(this, "保存失败，请重试"); return; }
+                    dialog.dismiss();
+                    setResult(RESULT_OK);
+                    finish();
+                } catch (IllegalArgumentException e) {
+                    if (countInput != null) {
+                        countInput.setError(e instanceof NumberFormatException ? "请输入1～100的整数圈数" : e.getMessage());
+                        countInput.requestFocus();
+                    } else GoUtils.DisplayToast(this, e.getMessage());
+                }
+            }));
+            dialog.show();
         } catch (IllegalArgumentException e) { GoUtils.DisplayToast(this, e.getMessage()); }
     }
 
@@ -184,6 +223,7 @@ public class RouteEditorActivity extends BaseActivity {
         state.putDoubleArray("points", draft.coordinates());
         state.putIntArray("undo", draft.undoStarts());
         state.putBoolean("closed", closed.isChecked());
+        state.putString("lap_count", lapInput == null ? lapDraft : lapInput.getText().toString());
         state.putBoolean("drawing_mode", drawingMode);
         state.putDouble("center_lat", map.getMapStatus().target.latitude);
         state.putDouble("center_lon", map.getMapStatus().target.longitude);
