@@ -158,6 +158,8 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
     private ServiceConnection mConnection;
     private FloatingActionButton mButtonStart;
     private AlertDialog mRouteDialog;
+    private RealLocationRequest mRealLocationRequest;
+    private boolean mRealLocationMode;
     private List<RoutePoint> mPendingRoute;
     private double mPendingSpeed;
     private static final int EDIT_ROUTE_REQUEST = 701;
@@ -262,6 +264,7 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
 
     @Override
     protected void onDestroy() {
+        if (mRealLocationRequest != null) mRealLocationRequest.cancel();
         XLog.i("MainActivity: onDestroy");
         if (mRouteDialog != null) mRouteDialog.dismiss();
 
@@ -624,6 +627,7 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
         switch (action) {
             case MAP_PICK: GoUtils.DisplayToast(this, "在地图上点击位置，再启动虚拟定位。"); break;
             case COORDINATES: findViewById(R.id.input_pos).performClick(); break;
+            case REAL_LOCATION: returnToRealLocation(); break;
             case MOCK_TOGGLE:
                 if (isMockServStart) {
                     if (mRouteDialog != null) mRouteDialog.dismiss();
@@ -651,6 +655,38 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
                 startActivityForResult(editor, action == FeatureMenu.Action.ROUTE_TRACK ? TRACK_ROUTE_REQUEST : EDIT_ROUTE_REQUEST);
                 break;
         }
+    }
+
+    private void returnToRealLocation() {
+        if (mRouteDialog != null) mRouteDialog.dismiss();
+        mPendingRoute = null;
+        if (mServiceBinder != null) mServiceBinder.stopMockLocation();
+        if (isMockServStart) stopGoLocation();
+        mButtonStart.setImageResource(R.drawable.ic_position);
+        mMarkLatLngMap = null;
+        mBaiduMap.clear();
+        mBaiduMap.setMyLocationEnabled(false);
+        mRealLocationMode = true;
+        mLocClient.stop();
+        if (mRealLocationRequest == null) mRealLocationRequest = new RealLocationRequest(this);
+        GoUtils.DisplayToast(this, "模拟定位已停止，正在获取真实位置…");
+        mRealLocationRequest.start(new RealLocationRequest.Callback() {
+            @Override public void located(android.location.Location fix) {
+                if (isDestroyed() || !mRealLocationMode) return;
+                double[] bd = MapUtils.wgs2bd09(fix.getLongitude(), fix.getLatitude());
+                mCurrentLat = bd[1]; mCurrentLon = bd[0];
+                isFirstLoc = false;
+                mBaiduMap.setMyLocationEnabled(true);
+                mBaiduMap.setMyLocationData(new MyLocationData.Builder().latitude(bd[1]).longitude(bd[0])
+                        .accuracy(fix.getAccuracy()).direction(mCurrentDirection).build());
+                mBaiduMap.animateMapStatus(MapStatusUpdateFactory.newLatLngZoom(new LatLng(bd[1], bd[0]), 18));
+                GoUtils.DisplayToast(MainActivity.this, "已回到真实位置，模拟定位保持关闭");
+            }
+            @Override public void failed() {
+                if (!isDestroyed()) GoUtils.DisplayToast(MainActivity.this,
+                        "模拟定位已停止，暂未获取到真实位置。请检查定位权限和系统定位开关，在信号良好处重试。");
+            }
+        });
     }
 
     /*============================== 主界面地图 相关 ==============================*/
@@ -770,7 +806,7 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
             mLocClient.registerLocationListener(new BDAbstractLocationListener() {
                 @Override
                 public void onReceiveLocation(BDLocation bdLocation) {
-                    if (bdLocation == null || mMapView == null) {// mapview 销毁后不在处理新接收的位置
+                    if (bdLocation == null || mMapView == null || mRealLocationMode) {// 忽略返回真实位置期间的SDK缓存坐标
                         return;
                     }
 
@@ -990,6 +1026,12 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
     }
 
     private void startGoLocation() {
+        if (mRealLocationRequest != null) mRealLocationRequest.cancel();
+        if (mRealLocationMode) {
+            mRealLocationMode = false;
+            mBaiduMap.setMyLocationEnabled(true);
+            mLocClient.start();
+        }
         Intent serviceGoIntent = new Intent(MainActivity.this, ServiceGo.class);
         double[] latLng = MapUtils.bd2wgs(mMarkLatLngMap.longitude, mMarkLatLngMap.latitude);
         serviceGoIntent.putExtra(LNG_MSG_ID, latLng[0]);

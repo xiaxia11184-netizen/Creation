@@ -408,6 +408,17 @@ public class ServiceGo extends Service {
 
     @MainThread
     public class ServiceGoBinder extends Binder {
+        /** Stop publishing and remove mock providers synchronously before requesting a real fix. */
+        public void stopMockLocation() {
+            isStop = true;
+            mLocHandler.removeCallbacksAndMessages(null);
+            mRoutePlayer.stop();
+            stopJoystickMotion();
+            mSpeed = 0;
+            if (mJoyStick != null) mJoyStick.hide();
+            removeTestProviderNetwork();
+            removeTestProviderGPS();
+        }
         public void setPosition(double lng, double lat, double alt) {
             stopRoute();
             stopJoystickMotion();
