@@ -138,10 +138,8 @@
     <string name="update_time">更新时间：</string>
     <string name="update_commit">提交信息：</string>
     <string name="route_title">自动移动</string>
-    <string name="route_demo_description">选择已保存的自定义路线或160米示例。开始时定位会移到路线起点，走完后停止。距离和用时仅计算速度，不改变轨迹长度。</string>
+    <string name="route_demo_description">选择自定义、历史路径或示例路线。开始时定位会移到起点，走完后停止。配速按每公里分钟数输入，可带小数。</string>
     <string name="route_speed_mode">速度输入方式</string>
-    <string name="route_speed_total_minutes">总用时（分钟，可带小数）</string>
-    <string name="route_speed_pace_seconds">每公里配速：秒（0～59，可带小数）</string>
     <string name="route_speed_apply">应用并保存速度</string>
     <string name="route_speed_applied">目标速度：%1$.3f m/s · %2$.2f 公里/小时</string>
     <string name="route_start_demo">开始所选路线</string>

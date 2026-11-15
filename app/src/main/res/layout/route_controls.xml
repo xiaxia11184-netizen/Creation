@@ -43,18 +43,6 @@
         android:singleLine="true"
         android:selectAllOnFocus="true" />
     <TextView
-        android:id="@+id/route_speed_second_label"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:labelFor="@id/route_speed_second" />
-    <EditText
-        android:id="@+id/route_speed_second"
-        android:layout_width="match_parent"
-        android:layout_height="48dp"
-        android:inputType="numberDecimal"
-        android:singleLine="true"
-        android:selectAllOnFocus="true" />
-    <TextView
         android:id="@+id/route_speed_applied"
         android:layout_width="match_parent"
         android:layout_height="wrap_content" />
