@@ -8,7 +8,7 @@
 - 模拟定位服务、悬浮摇杆和移动速度设置。
 - 位置历史、设置、首次使用引导及所需界面资源。
 - 预设路线自动移动：依次经过轨迹点、匀速前进，支持暂停、继续、停止和进度显示。
-- 已完成 Debug APK 编译、本地单元测试，以及一台 Android 16 / ARM64 真机上的路线定位验证。地图鉴权尚未配置。
+- 已完成 Debug APK 编译、本地单元测试，以及一台 Android 16 / ARM64 真机上的路线定位、地图显示和地点搜索验证。
 
 ## 自动移动
 
@@ -41,6 +41,8 @@
 
 根目录的 `local.properties` 保存本机 SDK 路径以及 `MAPS_API_KEY`、`MAPS_SAFE_CODE`，不提交到 Git。地图配置需要与实际包名、签名匹配。`maps.defaults.properties` 中的 `UNCONFIGURED` 仅供无密钥时编译，不能用于真实地图鉴权；真机地图测试前必须填入有效配置。
 
+本机已配置个人学习测试用 Android 应用 AK，绑定 `com.zcshou.gogogo.dev` 和当前签名，未购买付费套餐。当前历史地址解析通过 Android SDK 完成，沿用同一个 AK；`MAPS_SAFE_CODE` 仅保留为旧配置，不再用于网页地址解析。更换包名或签名时需要调整控制台授权；在其他电脑构建时需自行配置本机密钥。
+
 VS Code 按 Ctrl+Shift+B 可执行测试和 Debug 构建，也可在 PowerShell 终端运行：
 
 ```powershell
@@ -53,7 +55,9 @@ Debug 安装包使用独立包名 `com.zcshou.gogogo.dev`、名称“影梭开�
 
 `testDebugUnitTest` 和 `assembleDebug` 均通过：12 项路线测试覆盖匀速推进、转弯、多段跨越、暂停继续、停止、到站、重复点、时间精度、跨日期变更线、参数校验及路线重启，另有 1 项上游示例测试。测试报告位于 `app/build/reports/tests/testDebugUnitTest/index.html`。
 
-2026-11-15 真机验证（Android 16 / API 36，ARM64）：独立安装开发版并授予模拟定位、定位和悬浮窗权限，通过界面启动约 160 米示例路线；以 Android `dumpsys location` 的当前 GPS / network 模拟结果及界面交叉验证。确认匀速移动、东/北/西/南转向、暂停后保持坐标与零速度、继续、短时切到桌面仍继续运行、完成后回到起点并零速度、中途停止后保持坐标，以及停止整个模拟服务后 GPS / network 提供器移除模拟状态。原版应用保留，测试结束后已停止开发版模拟定位。地图鉴权日志报错 200（AK 无效），因此底图、搜索、长期锁屏运行及特定第三方应用兼容性不计为通过。
+2026-11-15 真机验证（Android 16 / API 36，ARM64）：独立安装开发版并授予模拟定位、定位和悬浮窗权限，通过界面启动约 160 米示例路线；以 Android `dumpsys location` 的当前 GPS / network 模拟结果及界面交叉验证。确认匀速移动、东/北/西/南转向、暂停后保持坐标与零速度、继续、短时切到桌面仍继续运行、完成后回到起点并零速度、中途停止后保持坐标，以及停止整个模拟服务后 GPS / network 提供器移除模拟状态。原版应用保留，测试结束后已停止开发版模拟定位。长期锁屏运行及特定第三方应用兼容性尚未验证。
+
+同日补充密钥后的真机验证：底图正常加载；搜索 `Beijing` 返回地点，选择北京市后地图移动到对应位置；长按地图可解析地址，保存后在历史记录中出现正确地址。原来的网页地址解析接口返回 240（服务被禁用），因此改用已开通的 Android SDK 接口。历史坐标先保存，成功查询到地址后仅更新该记录名称；失败时保留原名称，页面销毁时清理未完成的查询。13 项本地单元测试及 Debug APK 构建通过。
 
 设备端包名检查测试也已通过（1 项）：测试 APK 编译后，通过 `adb shell am instrument -w com.zcshou.gogogo.dev.test/androidx.test.runner.AndroidJUnitRunner` 直接执行。Gradle 的 `connectedDebugAndroidTest` 入口在本机无法启动 UTP gRPC 监听服务，未通过该入口运行；这项包名测试不替代上面的路线功能实测。测试用 APK 已从手机移除，开发版本身保留。
 
