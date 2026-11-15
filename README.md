@@ -1,4 +1,4 @@
-# Android 虚拟定位开发工程
+# 身随意动
 
 基于 [ZCShou/GoGoGo](https://github.com/ZCShou/GoGoGo) 的个人开发工程，使用 VS Code 编辑、Git 管理版本。保留上游源码、资源和构建依赖，按需求逐步开发。
 
@@ -70,7 +70,7 @@ VS Code 按 Ctrl+Shift+B 可执行测试和 Debug 构建，也可在 PowerShell 
 
 脚本读取用户环境变量和当前 Windows 系统代理，调用 Gradle Wrapper。APK 输出为 `app/build/outputs/apk/debug/Go_1.12.3_arm64-v8a_debug.apk`。连接调试手机后可通过 Gradle 的 `installDebug` 安装。
 
-Debug 安装包使用独立包名 `com.zcshou.gogogo.dev`、名称“影梭开发版”和 `-dev` 版本后缀，可与原版并存。首次启动不自动检查上游更新。调试版地图密钥需要匹配这个包名及调试签名。
+Debug 安装包使用独立包名 `com.zcshou.gogogo.dev`、名称“身随意动开发版”和 `-dev` 版本后缀，可与原版并存。首次启动不自动检查上游更新。调试版地图密钥需要匹配这个包名及调试签名。
 
 `testDebugUnitTest` 和 `assembleDebug` 均通过，共 26 项单元测试：17 项路线测试覆盖匀速推进、转弯、多段跨越、暂停继续、停止、到站、重复点、时间精度、跨日期变更线、参数校验、路线重启及途中和暂停改速；8 项速度设置测试覆盖四种换算、单位切换边界、保存恢复及无效输入，另有 1 项上游示例测试。测试报告位于 `app/build/reports/tests/testDebugUnitTest/index.html`。
 
