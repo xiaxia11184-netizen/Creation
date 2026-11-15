@@ -49,7 +49,6 @@ final class FeatureMenu extends LinearLayout {
     }
     private void item(LinearLayout parent, String name, Action value, Consumer<Action> action) {
         TextView view = row(name, 2);
-        view.setEnabled(value != Action.ROUTE_TRACK);
         view.setOnClickListener(v -> action.accept(value));
         parent.addView(view);
     }

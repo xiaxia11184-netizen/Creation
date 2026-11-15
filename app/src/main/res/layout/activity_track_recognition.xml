@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical">
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:padding="10dp"
+        android:text="搜索附近操场 → 选择操场 → 识别卫星图 → 检查闭合路线 → 确认圈数后移动。初版识别清晰的红色跑道，请以预览为准。" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
+        <Spinner android:id="@+id/track_radius" android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="48dp" android:contentDescription="搜索范围" />
+        <Button android:id="@+id/track_search" android:layout_width="wrap_content"
+            android:layout_height="48dp" android:text="搜索附近操场" />
+    </LinearLayout>
+    <TextView android:id="@+id/track_status" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:padding="10dp" android:text="准备卫星图，以地图中心搜索附近操场。" />
+    <com.baidu.mapapi.map.MapView android:id="@+id/track_map" android:layout_width="match_parent"
+        android:layout_height="0dp" android:layout_weight="1" />
+    <Button android:id="@+id/track_detect" android:layout_width="match_parent" android:layout_height="48dp"
+        android:text="识别当前卫星图中的跑道" android:enabled="false" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:padding="10dp"
+            android:text="圈数（1～100）" android:labelFor="@id/track_laps" />
+        <EditText android:id="@+id/track_laps" android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="48dp" android:inputType="number" android:singleLine="true" android:text="1" />
+    </LinearLayout>
+    <Button android:id="@+id/track_confirm" android:layout_width="match_parent" android:layout_height="48dp"
+        android:text="确认预览并开始移动" android:enabled="false" />
+</LinearLayout>
