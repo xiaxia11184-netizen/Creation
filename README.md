@@ -46,7 +46,7 @@
 
 “功能区 → 个性化 → 自定义桌面图标”（或设置页同名入口）支持从系统文件选择器选图、旋转、居中裁剪或保留完整图片，以及自定义桌面名称。图片缩小后只保存在本机应用私有目录，无需新增相册全部访问权限。点击“添加到桌面”后由桌面弹窗让用户确认；取消确认不会添加。存在同一自定义入口时改为“更新桌面图标”，更新图片和名称。恢复默认只重置预览，用户再次点击更新后才影响桌面。
 
-此功能通过 Android 标准固定快捷方式实现，安装包原有图标仍保留，实际形状与角标取决于桌面；桌面不支持添加时会显示说明。平台行为参见 [Android 固定快捷方式文档](https://developer.android.com/develop/ui/compose/system/shortcuts/creating-shortcuts)。用户尚未提供用于替换安装包默认图标的图片，该项仍待素材。
+此功能通过 Android 标准固定快捷方式实现，安装包原有图标仍保留，实际形状与角标取决于桌面；桌面不支持添加时会显示说明。平台行为参见 [Android 固定快捷方式文档](https://developer.android.com/develop/ui/compose/system/shortcuts/creating-shortcuts)。安装包默认图标已改为用户提供的粉色人物照片，原图保存在 `drawable-nodpi/app_icon_photo.jpg`，自适应图标由桌面应用最终形状遮罩。
 
 | 路径 | 用途 |
 | --- | --- |
