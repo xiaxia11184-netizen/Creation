@@ -4,13 +4,6 @@
     tools:showIn="navigation_view">
 
     <group>
-        <item
-            android:id="@+id/nav_history"
-            android:icon="@drawable/ic_menu_history"
-            android:title="@string/nav_menu_history" />
-    </group>
-    
-    <group>
         <item android:title="@string/nav_menu_settings">
             <menu>
                 <item

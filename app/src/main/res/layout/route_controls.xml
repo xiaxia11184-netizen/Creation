@@ -15,6 +15,12 @@
         android:text="@string/route_demo_description" />
 
     <Spinner
+        android:id="@+id/route_source"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:contentDescription="选择播放路线" />
+
+    <Spinner
         android:id="@+id/route_speed_mode"
         android:layout_width="match_parent"
         android:layout_height="48dp"

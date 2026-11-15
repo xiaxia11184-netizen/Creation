@@ -42,6 +42,8 @@ import android.widget.RadioButton;
 import android.widget.RadioGroup;
 import android.widget.SimpleAdapter;
 import android.widget.TextView;
+import android.widget.ArrayAdapter;
+import android.widget.Spinner;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.ActionBarDrawerToggle;
@@ -97,6 +99,9 @@ import java.util.Map;
 import com.zcshou.service.ServiceGo;
 import com.zcshou.route.RoutePlayer;
 import com.zcshou.route.RouteSpeed;
+import com.zcshou.route.RoutePlan;
+import com.zcshou.route.RoutePoint;
+import com.zcshou.route.DemoRoute;
 import com.zcshou.database.DataBaseHistoryLocation;
 import com.zcshou.database.DataBaseHistorySearch;
 import com.zcshou.utils.ShareUtils;
@@ -153,6 +158,10 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
     private ServiceConnection mConnection;
     private FloatingActionButton mButtonStart;
     private AlertDialog mRouteDialog;
+    private List<RoutePoint> mPendingRoute;
+    private double mPendingSpeed;
+    private static final int EDIT_ROUTE_REQUEST = 701;
+    private static final int TRACK_ROUTE_REQUEST = 702;
     /*============================== 历史记录 相关 ==============================*/
     private SQLiteDatabase mLocationHistoryDB;
     private SQLiteDatabase mSearchHistoryDB;
@@ -203,6 +212,12 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
             @Override
             public void onServiceConnected(ComponentName name, IBinder service) {
                 mServiceBinder = (ServiceGo.ServiceGoBinder)service;
+                if (mRouteDialog != null && mRouteDialog.isShowing()) mServiceBinder.setRouteControlsVisible(true);
+                if (mPendingRoute != null) {
+                    List<RoutePoint> pending = mPendingRoute;
+                    mPendingRoute = null;
+                    mServiceBinder.startRoute(pending, mPendingSpeed);
+                }
             }
 
             @Override
@@ -393,26 +408,22 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
         return true;
     }
 
-    @Override
-    public boolean onOptionsItemSelected(@NonNull MenuItem item) {
-        if (item.getItemId() == R.id.action_route) {
-            showRouteControls();
-            return true;
-        }
-        return super.onOptionsItemSelected(item);
-    }
-
     private void showRouteControls() {
-        if (!isMockServStart || mServiceBinder == null) {
-            GoUtils.DisplayToast(this, getString(R.string.route_needs_location));
-            return;
-        }
         if (mRouteDialog != null && mRouteDialog.isShowing()) return;
         View controls = getLayoutInflater().inflate(R.layout.route_controls, null);
+        RoutePlan saved = CustomRouteStore.load(this);
+        Spinner routeSource = controls.findViewById(R.id.route_source);
+        List<String> sources = new ArrayList<>();
+        if (saved != null) sources.add(String.format(java.util.Locale.CHINA, "%s · %.1f 米 × %d 圈",
+                saved.name, saved.lengthMeters, saved.laps));
+        sources.add("临时示例路线（约160米）");
+        ArrayAdapter<String> routeAdapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, sources);
+        routeAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        routeSource.setAdapter(routeAdapter);
         TextView status = controls.findViewById(R.id.route_status);
         TextView appliedSpeed = controls.findViewById(R.id.route_speed_applied);
         Button applySpeed = controls.findViewById(R.id.route_speed_apply);
-        RouteSpeedControls speedControls = new RouteSpeedControls(controls, mServiceBinder.getRouteSpeedSetting());
+        RouteSpeedControls speedControls = new RouteSpeedControls(controls, readRouteSpeed());
         Button start = controls.findViewById(R.id.route_start);
         Button pauseResume = controls.findViewById(R.id.route_pause_resume);
         Button stop = controls.findViewById(R.id.route_stop);
@@ -427,16 +438,16 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
             @Override
             public void run() {
                 boolean connected = isMockServStart && mServiceBinder != null;
-                speedControls.setEnabled(connected);
-                applySpeed.setEnabled(connected);
+                speedControls.setEnabled(true);
+                applySpeed.setEnabled(true);
+                double targetSpeed = readRouteSpeed().metersPerSecond;
+                appliedSpeed.setText(getString(R.string.route_speed_applied, targetSpeed, targetSpeed * 3.6));
                 if (!connected) {
-                    status.setText(R.string.route_service_unavailable);
-                    start.setEnabled(false);
+                    status.setText("模拟定位尚未启动，开始路线时自动启动。定位会移到路线起点。");
+                    start.setEnabled(!isMockServStart);
                     pauseResume.setEnabled(false);
                     stop.setEnabled(false);
                 } else {
-                    double targetSpeed = mServiceBinder.getRouteSpeedSetting().metersPerSecond;
-                    appliedSpeed.setText(getString(R.string.route_speed_applied, targetSpeed, targetSpeed * 3.6));
                     RoutePlayer.Snapshot snapshot = mServiceBinder.getRouteSnapshot();
                     int stateText;
                     switch (snapshot.state) {
@@ -461,7 +472,16 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
         };
         applySpeed.setOnClickListener(v -> applyRouteSpeed(speedControls, controls));
         start.setOnClickListener(v -> {
-            if (applyRouteSpeed(speedControls, controls)) mServiceBinder.startDemoRoute();
+            if (!applyRouteSpeed(speedControls, controls)) return;
+            if (saved != null && routeSource.getSelectedItemPosition() == 0) {
+                beginPlayback(saved.playbackPoints(), readRouteSpeed().metersPerSecond);
+            } else {
+                LatLng center = mBaiduMap.getMapStatus().target;
+                double[] wgs = MapUtils.bd2wgs(center.longitude, center.latitude);
+                RoutePoint origin = new RoutePoint(wgs[1], wgs[0], routeAltitude());
+                if (mServiceBinder != null && isMockServStart) mServiceBinder.startDemoRoute();
+                else beginPlayback(DemoRoute.around(origin), readRouteSpeed().metersPerSecond);
+            }
         });
         pauseResume.setOnClickListener(v -> {
             if (mServiceBinder == null) return;
@@ -480,21 +500,56 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
             mRouteDialog = null;
         });
         dialog.show();
-        mServiceBinder.setRouteControlsVisible(true);
+        if (mServiceBinder != null) mServiceBinder.setRouteControlsVisible(true);
         refresh.run();
     }
 
     private boolean applyRouteSpeed(RouteSpeedControls controls, View root) {
-        if (mServiceBinder == null) {
-            GoUtils.DisplayToast(this, getString(R.string.route_service_unavailable));
-            return false;
-        }
         RouteSpeed.Setting setting = controls.read();
         if (setting == null) return false;
-        mServiceBinder.setRouteSpeed(setting);
+        if (mServiceBinder != null && isMockServStart) mServiceBinder.setRouteSpeed(setting);
+        else sharedPreferences.edit().putString(RouteSpeed.MODE_KEY, setting.mode.name())
+                .putString(RouteSpeed.FIRST_KEY, setting.first).putString(RouteSpeed.SECOND_KEY, setting.second)
+                .putString(RouteSpeed.PREFERENCE_KEY, Double.toString(setting.metersPerSecond)).apply();
         InputMethodManager keyboard = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
         if (keyboard != null) keyboard.hideSoftInputFromWindow(root.getWindowToken(), 0);
         return true;
+    }
+
+    private RouteSpeed.Setting readRouteSpeed() {
+        return RouteSpeed.restore(sharedPreferences.getString(RouteSpeed.MODE_KEY, null),
+                sharedPreferences.getString(RouteSpeed.FIRST_KEY, null),
+                sharedPreferences.getString(RouteSpeed.SECOND_KEY, null),
+                sharedPreferences.getString(RouteSpeed.PREFERENCE_KEY, null));
+    }
+
+    private double routeAltitude() {
+        try {
+            double value = Double.parseDouble(sharedPreferences.getString("setting_altitude", "55.0"));
+            return Double.isFinite(value) ? value : 55;
+        } catch (IllegalArgumentException e) { return 55; }
+    }
+
+    private void beginPlayback(List<RoutePoint> points, double speed) {
+        if (isMockServStart && mServiceBinder != null) { mServiceBinder.startRoute(points, speed); return; }
+        if (isMockServStart) { GoUtils.DisplayToast(this, "服务连接中，请稍后重试"); return; }
+        mPendingRoute = new ArrayList<>(points);
+        mPendingSpeed = speed;
+        mMarkLatLngMap = RouteEditorActivity.toMap(points.get(0));
+        doGoLocation(mButtonStart);
+        if (!isMockServStart) mPendingRoute = null;
+    }
+
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if ((requestCode == EDIT_ROUTE_REQUEST || requestCode == TRACK_ROUTE_REQUEST) && resultCode == RESULT_OK) {
+            RoutePlan route = CustomRouteStore.load(this);
+            if (route == null) return;
+            if (data != null && data.getBooleanExtra(RouteEditorActivity.EXTRA_PLAY, false)) {
+                beginPlayback(route.playbackPoints(), readRouteSpeed().metersPerSecond);
+                showRouteControls();
+            } else GoUtils.DisplayToast(this, "路线已保存，请在功能区的自动移动中播放。");
+        }
     }
 
     @Override
@@ -523,14 +578,11 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
     private void initNavigationView() {
         /*============================== NavigationView 相关 ==============================*/
         NavigationView mNavigationView = findViewById(R.id.nav_view);
+        mNavigationView.addHeaderView(new FeatureMenu(this, this::openFeature));
         mNavigationView.setNavigationItemSelectedListener(item -> {
             int id = item.getItemId();
 
-            if (id == R.id.nav_history) {
-                Intent intent = new Intent(MainActivity.this, HistoryActivity.class);
-
-                startActivity(intent);
-            } else if (id == R.id.nav_settings) {
+            if (id == R.id.nav_settings) {
                 Intent intent = new Intent(MainActivity.this, SettingsActivity.class);
                 startActivity(intent);
             } else if (id == R.id.nav_dev) {
@@ -565,6 +617,39 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
         View headerView = mNavigationView.getHeaderView(0);
         TextView app_version = headerView.findViewById(R.id.app_version);
         app_version.setText(GoUtils.getVersionName(this));
+    }
+
+    private void openFeature(FeatureMenu.Action action) {
+        ((DrawerLayout) findViewById(R.id.drawer_layout)).closeDrawer(GravityCompat.START);
+        switch (action) {
+            case MAP_PICK: GoUtils.DisplayToast(this, "在地图上点击位置，再启动虚拟定位。"); break;
+            case COORDINATES: findViewById(R.id.input_pos).performClick(); break;
+            case MOCK_TOGGLE:
+                if (isMockServStart) {
+                    if (mRouteDialog != null) mRouteDialog.dismiss();
+                    stopGoLocation();
+                    mButtonStart.setImageResource(R.drawable.ic_position);
+                    GoUtils.DisplayToast(this, "模拟定位已停止");
+                } else doGoLocation(mButtonStart);
+                break;
+            case HISTORY: startActivity(new Intent(this, HistoryActivity.class)); break;
+            case JOYSTICK: startActivity(new Intent(this, SettingsActivity.class)); break;
+            case MOVE_CONTROLS: showRouteControls(); break;
+            case MOVE_STOP: if (mServiceBinder != null) mServiceBinder.stopRoute(); break;
+            case ROUTE_POINTS:
+            case ROUTE_FREEHAND:
+            case ROUTE_TRACK:
+                LatLng center = mBaiduMap.getMapStatus().target;
+                Intent editor = new Intent();
+                editor.setClassName(this, action == FeatureMenu.Action.ROUTE_TRACK
+                        ? "com.zcshou.gogogo.TrackRecognitionActivity" : RouteEditorActivity.class.getName());
+                editor.putExtra(RouteEditorActivity.EXTRA_LATITUDE, center.latitude);
+                editor.putExtra(RouteEditorActivity.EXTRA_LONGITUDE, center.longitude);
+                editor.putExtra(RouteEditorActivity.EXTRA_SOURCE,
+                        action == FeatureMenu.Action.ROUTE_FREEHAND ? "FREEHAND" : "POINTS");
+                startActivityForResult(editor, action == FeatureMenu.Action.ROUTE_TRACK ? TRACK_ROUTE_REQUEST : EDIT_ROUTE_REQUEST);
+                break;
+        }
     }
 
     /*============================== 主界面地图 相关 ==============================*/
@@ -905,7 +990,6 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
 
     private void startGoLocation() {
         Intent serviceGoIntent = new Intent(MainActivity.this, ServiceGo.class);
-        bindService(serviceGoIntent, mConnection, BIND_AUTO_CREATE);    // 绑定服务和活动，之后活动就可以去调服务的方法了
         double[] latLng = MapUtils.bd2wgs(mMarkLatLngMap.longitude, mMarkLatLngMap.latitude);
         serviceGoIntent.putExtra(LNG_MSG_ID, latLng[0]);
         serviceGoIntent.putExtra(LAT_MSG_ID, latLng[1]);
@@ -913,12 +997,14 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
         serviceGoIntent.putExtra(ALT_MSG_ID, alt);
 
         startForegroundService(serviceGoIntent);
+        bindService(serviceGoIntent, mConnection, BIND_AUTO_CREATE);
         XLog.d("startForegroundService: ServiceGo");
 
         isMockServStart = true;
     }
 
     private void stopGoLocation() {
+        mPendingRoute = null;
         unbindService(mConnection); // 解绑服务，服务要记得解绑，不要造成内存泄漏
         Intent serviceGoIntent = new Intent(MainActivity.this, ServiceGo.class);
         stopService(serviceGoIntent);

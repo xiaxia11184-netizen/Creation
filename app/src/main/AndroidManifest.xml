@@ -104,6 +104,8 @@
             android:label="@string/app_settings"
             android:exported="false" />
 
+        <activity android:name=".RouteEditorActivity" android:exported="false" />
+
         <activity
             android:name=".HistoryActivity"
             android:label="@string/app_history"
