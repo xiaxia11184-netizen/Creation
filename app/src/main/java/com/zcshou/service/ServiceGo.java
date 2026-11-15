@@ -57,6 +57,8 @@ public class ServiceGo extends Service {
     // Binder calls, joystick callbacks and location ticks share the main looper.
     private final Handler mLocHandler = new Handler(Looper.getMainLooper());
     private final RoutePlayer mRoutePlayer = new RoutePlayer();
+    private List<RoutePoint> mDisplayRoute = java.util.Collections.emptyList();
+    private int mLapSegments;
     private long mLastRouteTime;
     private boolean mRouteOwnsLocation;
     private boolean mRouteControlsVisible;
@@ -133,6 +135,7 @@ public class ServiceGo extends Service {
             return START_NOT_STICKY;
         }
         stopRoute();
+        mDisplayRoute = java.util.Collections.emptyList();
         mCurLng = intent.getDoubleExtra(MainActivity.LNG_MSG_ID, DEFAULT_LNG);
         mCurLat = intent.getDoubleExtra(MainActivity.LAT_MSG_ID, DEFAULT_LAT);
         mCurAlt = intent.getDoubleExtra(MainActivity.ALT_MSG_ID, DEFAULT_ALT);
@@ -201,6 +204,7 @@ public class ServiceGo extends Service {
             @Override
             public void onMoveInfo(double speed, double disLng, double disLat, double angle) {
                 if (mRouteOwnsLocation) return;
+                if (speed > 0) mDisplayRoute = java.util.Collections.emptyList();
                 mSpeed = speed;
                 // 根据当前的经纬度和距离，计算下一个经纬度
                 // Latitude: 1 deg = 110.574 km // 纬度的每度的距离大约为 110.574km
@@ -214,6 +218,7 @@ public class ServiceGo extends Service {
             @Override
             public void onPositionInfo(double lng, double lat, double alt) {
                 stopRoute();
+                mDisplayRoute = java.util.Collections.emptyList();
                 stopJoystickMotion();
                 mSpeed = 0;
                 mCurLng = lng;
@@ -421,6 +426,7 @@ public class ServiceGo extends Service {
         }
         public void setPosition(double lng, double lat, double alt) {
             stopRoute();
+            mDisplayRoute = java.util.Collections.emptyList();
             stopJoystickMotion();
             mSpeed = 0;
             mCurLng = lng;
@@ -431,8 +437,14 @@ public class ServiceGo extends Service {
 
         /** WGS84 route, speed in m/s. Future editors/importers plug in here. Main-thread API. */
         public void startRoute(List<RoutePoint> points, double metersPerSecond) {
+            startRoute(points, metersPerSecond, 0);
+        }
+
+        public void startRoute(List<RoutePoint> points, double metersPerSecond, int lapSegments) {
             RouteSpeed.validate(metersPerSecond);
             mRoutePlayer.start(points, metersPerSecond);
+            mDisplayRoute = java.util.Collections.unmodifiableList(new java.util.ArrayList<>(points));
+            mLapSegments = lapSegments > 0 && (points.size() - 1) % lapSegments == 0 ? lapSegments : points.size() - 1;
             if (Double.compare(metersPerSecond, mRouteSpeedSetting.metersPerSecond) != 0) {
                 saveRouteSpeed(RouteSpeed.inMode(RouteSpeed.Mode.METERS_PER_SECOND, metersPerSecond));
             }
@@ -503,6 +515,8 @@ public class ServiceGo extends Service {
         public RoutePlayer.Snapshot getRouteSnapshot() {
             return mRoutePlayer.snapshot();
         }
+        public List<RoutePoint> getDisplayRoute() { return mDisplayRoute; }
+        public int getLapSegments() { return mLapSegments; }
     }
 }
 

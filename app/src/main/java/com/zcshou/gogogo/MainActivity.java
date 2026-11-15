@@ -162,6 +162,12 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
     private boolean mRealLocationMode;
     private List<RoutePoint> mPendingRoute;
     private double mPendingSpeed;
+    private int mPendingLapSegments;
+    private RouteMapOverlay mRouteOverlay;
+    private final Handler mRouteMapHandler = new Handler(Looper.getMainLooper());
+    private final Runnable mRouteMapTick = new Runnable() {
+        @Override public void run() { refreshRouteMap(); mRouteMapHandler.postDelayed(this, 250); }
+    };
     private static final int EDIT_ROUTE_REQUEST = 701;
     private static final int TRACK_ROUTE_REQUEST = 702;
     /*============================== 历史记录 相关 ==============================*/
@@ -218,7 +224,8 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
                 if (mPendingRoute != null) {
                     List<RoutePoint> pending = mPendingRoute;
                     mPendingRoute = null;
-                    mServiceBinder.startRoute(pending, mPendingSpeed);
+                    mServiceBinder.startRoute(pending, mPendingSpeed, mPendingLapSegments);
+                    routeStarted();
                 }
             }
 
@@ -239,6 +246,7 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
 
     @Override
     protected void onPause() {
+        mRouteMapHandler.removeCallbacksAndMessages(null);
         XLog.i("MainActivity: onPause");
         mMapView.onPause();
         mSensorManager.unregisterListener(this);
@@ -252,6 +260,8 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
         mSensorManager.registerListener(this, mSensorAccelerometer, SensorManager.SENSOR_DELAY_UI);
         mSensorManager.registerListener(this, mSensorMagnetic, SensorManager.SENSOR_DELAY_UI);
         super.onResume();
+        mRouteMapHandler.removeCallbacksAndMessages(null);
+        mRouteMapHandler.post(mRouteMapTick);
     }
 
     @Override
@@ -264,6 +274,8 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
 
     @Override
     protected void onDestroy() {
+        mRouteMapHandler.removeCallbacksAndMessages(null);
+        if (mRouteOverlay != null) mRouteOverlay.clear();
         if (mRealLocationRequest != null) mRealLocationRequest.cancel();
         XLog.i("MainActivity: onDestroy");
         if (mRouteDialog != null) mRouteDialog.dismiss();
@@ -477,12 +489,12 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
         start.setOnClickListener(v -> {
             if (!applyRouteSpeed(speedControls, controls)) return;
             if (saved != null && routeSource.getSelectedItemPosition() == 0) {
-                beginPlayback(saved.playbackPoints(), readRouteSpeed().metersPerSecond);
+                beginPlayback(saved.playbackPoints(), readRouteSpeed().metersPerSecond, saved.points.size() - 1);
             } else {
                 LatLng center = mBaiduMap.getMapStatus().target;
                 double[] wgs = MapUtils.bd2wgs(center.longitude, center.latitude);
                 RoutePoint origin = new RoutePoint(wgs[1], wgs[0], routeAltitude());
-                if (mServiceBinder != null && isMockServStart) mServiceBinder.startDemoRoute();
+                if (mServiceBinder != null && isMockServStart) { mServiceBinder.startDemoRoute(); routeStarted(); }
                 else beginPlayback(DemoRoute.around(origin), readRouteSpeed().metersPerSecond);
             }
         });
@@ -534,13 +546,61 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
     }
 
     private void beginPlayback(List<RoutePoint> points, double speed) {
-        if (isMockServStart && mServiceBinder != null) { mServiceBinder.startRoute(points, speed); return; }
+        beginPlayback(points, speed, 0);
+    }
+
+    private void beginPlayback(List<RoutePoint> points, double speed, int lapSegments) {
+        if (isMockServStart && mServiceBinder != null) {
+            mServiceBinder.startRoute(points, speed, lapSegments); routeStarted(); return;
+        }
         if (isMockServStart) { GoUtils.DisplayToast(this, "服务连接中，请稍后重试"); return; }
         mPendingRoute = new ArrayList<>(points);
         mPendingSpeed = speed;
+        mPendingLapSegments = lapSegments;
         mMarkLatLngMap = RouteEditorActivity.toMap(points.get(0));
         doGoLocation(mButtonStart);
         if (!isMockServStart) mPendingRoute = null;
+    }
+
+    private void routeStarted() {
+        if (mRouteDialog != null) mRouteDialog.dismiss();
+        refreshRouteMap();
+    }
+
+    private void refreshRouteMap() {
+        if (mRouteOverlay == null || mBaiduMap == null) return;
+        List<RoutePoint> points = mServiceBinder == null ? java.util.Collections.emptyList() : mServiceBinder.getDisplayRoute();
+        View dock = findViewById(R.id.route_dock);
+        boolean visible = isMockServStart && !points.isEmpty();
+        dock.setVisibility(visible ? View.VISIBLE : View.GONE);
+        android.widget.FrameLayout.LayoutParams buttonLayout = (android.widget.FrameLayout.LayoutParams) mButtonStart.getLayoutParams();
+        int margin = (int) ((visible ? 128 : 80) * getResources().getDisplayMetrics().density);
+        if (buttonLayout.bottomMargin != margin) { buttonLayout.bottomMargin = margin; mButtonStart.setLayoutParams(buttonLayout); }
+        if (!visible) { mRouteOverlay.clear(); return; }
+        RoutePlayer.Snapshot snapshot = mServiceBinder.getRouteSnapshot();
+        boolean fresh = mRouteOverlay.update(points, mServiceBinder.getLapSegments(), snapshot);
+        boolean active = snapshot.state == RoutePlayer.State.RUNNING || snapshot.state == RoutePlayer.State.PAUSED;
+        ((Button) findViewById(R.id.route_dock_pause)).setText(snapshot.state == RoutePlayer.State.PAUSED ? "继续" : "暂停");
+        findViewById(R.id.route_dock_pause).setEnabled(active);
+        findViewById(R.id.route_dock_stop).setEnabled(active);
+        String state = snapshot.state == RoutePlayer.State.PAUSED ? "已暂停" : snapshot.state == RoutePlayer.State.COMPLETED
+                ? "已完成" : snapshot.state == RoutePlayer.State.STOPPED ? "已停止" : "移动中";
+        int span = Math.max(1, mServiceBinder.getLapSegments());
+        int totalLaps = (points.size() - 1) / span;
+        int lap = Math.min(totalLaps, snapshot.segmentIndex / span + 1);
+        ((TextView) findViewById(R.id.route_dock_status)).setText(String.format(java.util.Locale.CHINA,
+                "%s · %.0f/%.0f米 · %.1f米/秒%s\n橙色：已走　黑色：未走",
+                state, snapshot.traveledMeters, snapshot.totalMeters, snapshot.speedMetersPerSecond,
+                totalLaps > 1 ? " · 第" + lap + "/" + totalLaps + "圈" : ""));
+        if (snapshot.position != null) {
+            LatLng position = RouteEditorActivity.toMap(snapshot.position);
+            mCurrentLat = position.latitude; mCurrentLon = position.longitude; isFirstLoc = false;
+            mBaiduMap.setMyLocationEnabled(true);
+            mBaiduMap.setMyLocationData(new MyLocationData.Builder().latitude(position.latitude)
+                    .longitude(position.longitude).accuracy(1).direction((float) snapshot.bearingDegrees).build());
+            if (fresh) mBaiduMap.setMapStatus(MapStatusUpdateFactory.newLatLngZoom(position, 19));
+            else if (snapshot.state == RoutePlayer.State.RUNNING) mBaiduMap.setMapStatus(MapStatusUpdateFactory.newLatLng(position));
+        }
     }
 
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
@@ -549,8 +609,7 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
             RoutePlan route = CustomRouteStore.load(this);
             if (route == null) return;
             if (data != null && data.getBooleanExtra(RouteEditorActivity.EXTRA_PLAY, false)) {
-                beginPlayback(route.playbackPoints(), readRouteSpeed().metersPerSecond);
-                showRouteControls();
+                beginPlayback(route.playbackPoints(), readRouteSpeed().metersPerSecond, route.points.size() - 1);
             } else GoUtils.DisplayToast(this, "路线已保存，请在功能区的自动移动中播放。");
         }
     }
@@ -695,6 +754,18 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
         mMapView = findViewById(R.id.bdMapView);
         mMapView.showZoomControls(false);
         mBaiduMap = mMapView.getMap();
+        mRouteOverlay = new RouteMapOverlay(mBaiduMap);
+        findViewById(R.id.route_dock_settings).setOnClickListener(v -> showRouteControls());
+        findViewById(R.id.route_dock_pause).setOnClickListener(v -> {
+            if (mServiceBinder == null) return;
+            if (mServiceBinder.getRouteSnapshot().state == RoutePlayer.State.PAUSED) mServiceBinder.resumeRoute();
+            else mServiceBinder.pauseRoute();
+            refreshRouteMap();
+        });
+        findViewById(R.id.route_dock_stop).setOnClickListener(v -> {
+            if (mServiceBinder != null) mServiceBinder.stopRoute();
+            refreshRouteMap();
+        });
         mBaiduMap.setMapType(BaiduMap.MAP_TYPE_NORMAL);
         mBaiduMap.setMyLocationEnabled(true);
         mBaiduMap.setOnMapTouchListener(event -> {
@@ -806,6 +877,7 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
             mLocClient.registerLocationListener(new BDAbstractLocationListener() {
                 @Override
                 public void onReceiveLocation(BDLocation bdLocation) {
+                    if (mServiceBinder != null && !mServiceBinder.getDisplayRoute().isEmpty()) return;
                     if (bdLocation == null || mMapView == null || mRealLocationMode) {// 忽略返回真实位置期间的SDK缓存坐标
                         return;
                     }

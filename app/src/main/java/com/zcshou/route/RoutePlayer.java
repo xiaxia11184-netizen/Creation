@@ -14,15 +14,17 @@ public final class RoutePlayer {
         public final double bearingDegrees;
         public final double traveledMeters;
         public final double totalMeters;
+        public final int segmentIndex;
 
         private Snapshot(State state, RoutePoint position, double speed, double bearing,
-                         double traveled, double total) {
+                         double traveled, double total, int segmentIndex) {
             this.state = state;
             this.position = position;
             this.speedMetersPerSecond = speed;
             this.bearingDegrees = bearing;
             this.traveledMeters = traveled;
             this.totalMeters = total;
+            this.segmentIndex = segmentIndex;
         }
     }
 
@@ -117,6 +119,6 @@ public final class RoutePlayer {
 
     public Snapshot snapshot() {
         return new Snapshot(state, position, state == State.RUNNING ? speed : 0,
-                bearing, traveled, total);
+                bearing, traveled, total, segment);
     }
 }

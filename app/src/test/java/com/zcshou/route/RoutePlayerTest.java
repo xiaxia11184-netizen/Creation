@@ -10,6 +10,43 @@ import static org.junit.Assert.*;
 public class RoutePlayerTest {
     private final RoutePoint origin = new RoutePoint(30, 120, 50);
 
+    @Test public void mapSegmentMatchesInterpolatedPositionAfterTurningAndCompletion() {
+        RoutePlayer player = new RoutePlayer();
+        RoutePoint corner = origin.destination(90, 10);
+        player.start(Arrays.asList(origin, corner, corner.destination(0, 10)), 10);
+        player.advance(1.5);
+        assertEquals(1, player.snapshot().segmentIndex);
+        assertEquals(5, corner.distanceTo(player.snapshot().position), 0.001);
+        player.advance(1);
+        assertEquals(2, player.snapshot().segmentIndex);
+        assertEquals(RoutePlayer.State.COMPLETED, player.snapshot().state);
+    }
+
+    @Test public void mapProgressStaysAtPausePointWhenSpeedChanges() {
+        RoutePlayer player = straight(100, 2);
+        player.advance(5); player.pause();
+        RoutePoint pausePoint = player.snapshot().position;
+        player.setSpeed(10); player.advance(20);
+        assertEquals(0, player.snapshot().segmentIndex);
+        assertEquals(0, pausePoint.distanceTo(player.snapshot().position), 0);
+        assertEquals(10, player.snapshot().traveledMeters, 0.001);
+        player.resume(); player.advance(1);
+        assertEquals(20, player.snapshot().traveledMeters, 0.001);
+    }
+
+    @Test public void mapLapBoundaryAdvancesToNextLapInsteadOfKeepingAllSegmentsCompleted() {
+        RoutePlan route = new RoutePlan(Arrays.asList(origin, origin.destination(90, 10), origin),
+                RoutePlan.Source.TRACK, "跑道", 3);
+        RoutePlayer player = new RoutePlayer(); player.start(route.playbackPoints(), 10);
+        player.advance(2.01);
+        assertEquals(2, player.snapshot().segmentIndex);
+        assertEquals(1, player.snapshot().segmentIndex / (route.points.size() - 1));
+        assertEquals(0.1, origin.distanceTo(player.snapshot().position), 0.001);
+        player.advance(10);
+        assertEquals(6, player.snapshot().segmentIndex);
+        assertEquals(RoutePlayer.State.COMPLETED, player.snapshot().state);
+    }
+
     private RoutePlayer straight(double meters, double speed) {
         RoutePlayer player = new RoutePlayer();
         player.start(Arrays.asList(origin, origin.destination(90, meters)), speed);
