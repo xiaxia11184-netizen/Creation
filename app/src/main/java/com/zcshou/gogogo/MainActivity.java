@@ -165,6 +165,9 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
     private List<RoutePoint> mPendingRoute;
     private double mPendingSpeed;
     private int mPendingLapSegments;
+    private RoutePlan mPendingRoutePlan;
+    private RoutePlan mHistorySelection;
+    private static final int ROUTE_HISTORY_REQUEST = 703;
     private RouteMapOverlay mRouteOverlay;
     private final Handler mRouteMapHandler = new Handler(Looper.getMainLooper());
     private final Runnable mRouteMapTick = new Runnable() {
@@ -226,7 +229,9 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
                 if (mPendingRoute != null) {
                     List<RoutePoint> pending = mPendingRoute;
                     mPendingRoute = null;
-                    mServiceBinder.startRoute(pending, mPendingSpeed, mPendingLapSegments);
+                    if (mPendingRoutePlan != null) mServiceBinder.startRoute(mPendingRoutePlan, mPendingSpeed);
+                    else mServiceBinder.startRoute(pending, mPendingSpeed, mPendingLapSegments);
+                    mPendingRoutePlan = null;
                     routeStarted();
                 }
             }
@@ -441,11 +446,18 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
     private void showRouteControls() {
         if (mRouteDialog != null && mRouteDialog.isShowing()) return;
         View controls = getLayoutInflater().inflate(R.layout.route_controls, null);
-        RoutePlan saved = CustomRouteStore.load(this);
+        RoutePlan saved = mHistorySelection == null ? CustomRouteStore.load(this) : mHistorySelection;
+        mHistorySelection = null;
         Spinner routeSource = controls.findViewById(R.id.route_source);
         List<String> sources = new ArrayList<>();
+        List<RoutePlan> choices = new ArrayList<>();
+        if (saved != null) choices.add(saved);
         if (saved != null) sources.add(String.format(java.util.Locale.CHINA, "%s · %.1f 米 × %d 圈",
                 saved.name, saved.lengthMeters, saved.laps));
+        for (RoutePlan history : RouteHistoryStore.load(this)) {
+            choices.add(history);
+            sources.add(String.format(java.util.Locale.CHINA, "历史 · %s · %.0f米 × %d圈", history.name, history.lengthMeters, history.laps));
+        }
         sources.add("临时示例路线（约160米）");
         ArrayAdapter<String> routeAdapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, sources);
         routeAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
@@ -503,8 +515,8 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
         applySpeed.setOnClickListener(v -> applyRouteSpeed(speedControls, controls));
         start.setOnClickListener(v -> {
             if (!applyRouteSpeed(speedControls, controls)) return;
-            if (saved != null && routeSource.getSelectedItemPosition() == 0) {
-                beginPlayback(saved.playbackPoints(), readRouteSpeed().metersPerSecond, saved.points.size() - 1);
+            if (routeSource.getSelectedItemPosition() < choices.size()) {
+                beginPlayback(choices.get(routeSource.getSelectedItemPosition()), readRouteSpeed().metersPerSecond);
             } else {
                 LatLng center = mBaiduMap.getMapStatus().target;
                 double[] wgs = MapUtils.bd2wgs(center.longitude, center.latitude);
@@ -568,6 +580,16 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
 
     private void beginPlayback(List<RoutePoint> points, double speed) {
         beginPlayback(points, speed, 0);
+    }
+
+    private void beginPlayback(RoutePlan plan, double speed) {
+        if (isMockServStart && mServiceBinder != null) {
+            mServiceBinder.startRoute(plan, speed); routeStarted(); return;
+        }
+        if (isMockServStart) { GoUtils.DisplayToast(this, "服务连接中，请稍后重试"); return; }
+        mPendingRoutePlan = plan;
+        beginPlayback(plan.playbackPoints(), speed, plan.points.size() - 1);
+        if (mPendingRoute == null) mPendingRoutePlan = null;
     }
 
     private void beginPlayback(List<RoutePoint> points, double speed, int lapSegments) {
@@ -657,13 +679,24 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
 
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == ROUTE_HISTORY_REQUEST && resultCode == RESULT_OK && data != null) {
+            try {
+                mHistorySelection = RoutePlan.decode(data.getStringExtra(RouteHistoryActivity.EXTRA_ROUTE));
+                showRouteControls();
+            } catch (IllegalArgumentException e) { GoUtils.DisplayToast(this, "历史路径无法读取，请选择其他路径"); }
+            return;
+        }
         if ((requestCode == EDIT_ROUTE_REQUEST || requestCode == TRACK_ROUTE_REQUEST) && resultCode == RESULT_OK) {
             RoutePlan route = CustomRouteStore.load(this);
             if (route == null) return;
             if (data != null && data.getBooleanExtra(RouteEditorActivity.EXTRA_PLAY, false)) {
-                beginPlayback(route.playbackPoints(), readRouteSpeed().metersPerSecond, route.points.size() - 1);
+                beginPlayback(route, readRouteSpeed().metersPerSecond);
             } else GoUtils.DisplayToast(this, "路线已保存，请在功能区的自动移动中播放。");
         }
+    }
+
+    private void showRouteHistory() {
+        startActivityForResult(new Intent(this, RouteHistoryActivity.class), ROUTE_HISTORY_REQUEST);
     }
 
     @Override
@@ -732,6 +765,7 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
             case CUSTOM_ICON: startActivity(new Intent(this, IconCustomizationActivity.class)); break;
             case PRIMARY_COLOR: startActivity(new Intent(this, ThemeColorActivity.class)); break;
             case MOVE_CONTROLS: showRouteControls(); break;
+            case ROUTE_HISTORY: showRouteHistory(); break;
             case MOVE_STOP: if (mServiceBinder != null) mServiceBinder.stopRoute(); break;
             case ROUTE_POINTS:
             case ROUTE_FREEHAND:
@@ -1187,6 +1221,7 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
     }
 
     private void stopGoLocation() {
+        mPendingRoutePlan = null;
         mHasRealFix = false;
         mRealState = "模拟已停止 · 等待真实位置";
         mPendingRoute = null;

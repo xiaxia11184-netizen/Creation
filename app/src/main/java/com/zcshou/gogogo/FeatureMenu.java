@@ -9,7 +9,7 @@ import java.util.function.Consumer;
 /** A single expandable feature area, with groups and their actions beneath it. */
 final class FeatureMenu extends LinearLayout {
     enum Action { MAP_PICK, COORDINATES, MOCK_TOGGLE, REAL_LOCATION, HISTORY, JOYSTICK, MOVE_CONTROLS, MOVE_STOP,
-        ROUTE_POINTS, ROUTE_FREEHAND, ROUTE_TRACK, CUSTOM_ICON, PRIMARY_COLOR }
+        ROUTE_POINTS, ROUTE_FREEHAND, ROUTE_TRACK, CUSTOM_ICON, PRIMARY_COLOR, ROUTE_HISTORY }
     FeatureMenu(Context context, Consumer<Action> action) {
         super(context);
         setOrientation(VERTICAL);
@@ -22,6 +22,7 @@ final class FeatureMenu extends LinearLayout {
         item(mock, "位置历史", Action.HISTORY, action);
         LinearLayout movement = group(features, "自动移动", 1, false);
         item(movement, "路线播放与速度设置", Action.MOVE_CONTROLS, action);
+        item(movement, "历史路径（最近10条）", Action.ROUTE_HISTORY, action);
         item(movement, "停止自动移动", Action.MOVE_STOP, action);
         LinearLayout custom = group(features, "自定义路线", 1, false);
         item(custom, "取点形成路线", Action.ROUTE_POINTS, action);

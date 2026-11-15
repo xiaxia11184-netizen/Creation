@@ -441,6 +441,20 @@ public class ServiceGo extends Service {
         }
 
         public void startRoute(List<RoutePoint> points, double metersPerSecond, int lapSegments) {
+            startRouteInternal(points, metersPerSecond, lapSegments);
+            try {
+                com.zcshou.gogogo.RouteHistoryStore.record(ServiceGo.this, new com.zcshou.route.RoutePlan(
+                        points.subList(0, mLapSegments + 1), com.zcshou.route.RoutePlan.Source.POINTS,
+                        "自动移动路线", (points.size() - 1) / mLapSegments));
+            } catch (IllegalArgumentException ignored) { }
+        }
+
+        public void startRoute(com.zcshou.route.RoutePlan plan, double speed) {
+            startRouteInternal(plan.playbackPoints(), speed, plan.points.size() - 1);
+            com.zcshou.gogogo.RouteHistoryStore.record(ServiceGo.this, plan);
+        }
+
+        private void startRouteInternal(List<RoutePoint> points, double metersPerSecond, int lapSegments) {
             RouteSpeed.validate(metersPerSecond);
             mRoutePlayer.start(points, metersPerSecond);
             mDisplayRoute = java.util.Collections.unmodifiableList(new java.util.ArrayList<>(points));
@@ -457,7 +471,8 @@ public class ServiceGo extends Service {
         }
 
         public void startDemoRoute() {
-            startRoute(DemoRoute.around(new RoutePoint(mCurLat, mCurLng, mCurAlt)), mRouteSpeedSetting.metersPerSecond);
+            startRoute(new com.zcshou.route.RoutePlan(DemoRoute.around(new RoutePoint(mCurLat, mCurLng, mCurAlt)),
+                    com.zcshou.route.RoutePlan.Source.POINTS, "示例路线", 1), mRouteSpeedSetting.metersPerSecond);
         }
 
         public RouteSpeed.Setting getRouteSpeedSetting() {
