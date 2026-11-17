@@ -626,6 +626,11 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
 
     private void refreshRouteMap() {
         if (mRouteOverlay == null || mBaiduMap == null) return;
+        if (mServiceBinder != null && !mServiceBinder.isMocking()) {
+            stopGoLocation();
+            mHasRealFix = false;
+            mRealState = "模拟定位已停止";
+        }
         List<RoutePoint> points = mServiceBinder == null ? java.util.Collections.emptyList() : mServiceBinder.getDisplayRoute();
         View dock = findViewById(R.id.route_dock);
         boolean visible = isMockServStart && !points.isEmpty();

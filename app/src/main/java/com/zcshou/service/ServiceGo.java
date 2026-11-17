@@ -32,6 +32,7 @@ import com.elvishew.xlog.XLog;
 import com.zcshou.gogogo.MainActivity;
 import com.zcshou.gogogo.R;
 import com.zcshou.joystick.JoyStick;
+import com.zcshou.joystick.AssistiveControls;
 import com.zcshou.route.DemoRoute;
 import com.zcshou.route.RoutePlayer;
 import com.zcshou.route.RoutePoint;
@@ -95,6 +96,7 @@ public class ServiceGo extends Service {
     private NoteActionReceiver mActReceiver;
     // 摇杆相关
     private JoyStick mJoyStick;
+    private AssistiveControls mAssistiveControls;
 
     private final ServiceGoBinder mBinder = new ServiceGoBinder();
 
@@ -157,6 +159,7 @@ public class ServiceGo extends Service {
 
         mRoutePreferences.unregisterOnSharedPreferenceChangeListener(mFloatingPreferenceListener);
         if (mJoyStick != null) mJoyStick.destroy();
+        if (mAssistiveControls != null) mAssistiveControls.hide();
 
         removeTestProviderNetwork();
         removeTestProviderGPS();
@@ -245,16 +248,57 @@ public class ServiceGo extends Service {
     /** Overlay UI is optional; location publishing never depends on its availability. */
     private void updateFloatingControls() {
         boolean visible = mRoutePreferences.getBoolean(FLOATING_CONTROLS_KEY, false)
-                && Settings.canDrawOverlays(this) && !mRouteOwnsLocation && !mRouteControlsVisible;
+                && Settings.canDrawOverlays(this) && !isStop;
         if (visible) {
-            if (mJoyStick == null) initJoyStick();
-            syncJoystickPosition();
-            mJoyStick.show();
+            if (mAssistiveControls == null) initAssistiveControls();
+            mAssistiveControls.show();
+            if (mRouteOwnsLocation || mRouteControlsVisible) hideLegacyJoystick();
         } else {
-            stopJoystickMotion();
-            if (!mRouteOwnsLocation) mSpeed = 0;
-            if (mJoyStick != null) mJoyStick.hide();
+            if (mAssistiveControls != null) mAssistiveControls.hide();
+            hideLegacyJoystick();
         }
+    }
+
+    private void hideLegacyJoystick() {
+        stopJoystickMotion();
+        if (!mRouteOwnsLocation) mSpeed = 0;
+        if (mJoyStick != null) mJoyStick.hide();
+    }
+
+    private void initAssistiveControls() {
+        mAssistiveControls = new AssistiveControls(this, new AssistiveControls.Actions() {
+            @Override public String status() {
+                RoutePlayer.Snapshot snapshot = mRoutePlayer.snapshot();
+                if (snapshot.state == RoutePlayer.State.RUNNING)
+                    return String.format(java.util.Locale.CHINA, "自动移动中 · %.1f m/s", mSpeed);
+                return snapshot.state == RoutePlayer.State.PAUSED ? "自动移动已暂停" : "模拟定位中";
+            }
+            @Override public boolean moving() { return mRoutePlayer.isActive(); }
+            @Override public boolean paused() { return mRoutePlayer.snapshot().state == RoutePlayer.State.PAUSED; }
+            @Override public void togglePause() {
+                if (paused()) mBinder.resumeRoute(); else mBinder.pauseRoute();
+            }
+            @Override public void openApp() {
+                startActivity(new Intent(ServiceGo.this, MainActivity.class)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP));
+            }
+            @Override public void showJoystick() {
+                if (mRouteOwnsLocation || mRouteControlsVisible || isStop) return;
+                if (mJoyStick == null) initJoyStick();
+                syncJoystickPosition();
+                mJoyStick.show();
+            }
+            @Override public void hideJoystick() { hideLegacyJoystick(); }
+            @Override public void stopLocation() {
+                mBinder.stopMockLocation();
+                stopSelf();
+            }
+        });
+    }
+
+    @Override public void onConfigurationChanged(android.content.res.Configuration configuration) {
+        super.onConfigurationChanged(configuration);
+        if (mAssistiveControls != null) mAssistiveControls.configurationChanged();
     }
 
     private void updateRoute() {
@@ -429,6 +473,7 @@ public class ServiceGo extends Service {
             stopJoystickMotion();
             mSpeed = 0;
             if (mJoyStick != null) mJoyStick.hide();
+            if (mAssistiveControls != null) mAssistiveControls.hide();
             removeTestProviderNetwork();
             removeTestProviderGPS();
         }
