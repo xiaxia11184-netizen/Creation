@@ -285,6 +285,7 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
     protected void onPause() {
         mRouteMapHandler.removeCallbacksAndMessages(null);
         XLog.i("MainActivity: onPause");
+        if (positionControls != null) positionControls.pause();
         mMapView.onPause();
         mSensorManager.unregisterListener(this);
         super.onPause();
@@ -299,6 +300,7 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
         super.onResume();
         mRouteMapHandler.removeCallbacksAndMessages(null);
         mRouteMapHandler.post(mRouteMapTick);
+        if (positionControls != null) positionControls.resume();
     }
 
     @Override
@@ -327,6 +329,7 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
         mLocClient.stop();
         // 关闭定位图层
         mBaiduMap.setMyLocationEnabled(false);
+        if (positionControls != null) positionControls.destroy();
         mMapView.onDestroy();
 
         //poi search destroy
@@ -413,6 +416,7 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
 
                     DataBaseHistorySearch.saveHistorySearch(mSearchHistoryDB, contentValues);
                     mBaiduMap.clear();
+                    if (positionControls != null) positionControls.mapCleared();
                     mSearchLayout.setVisibility(View.INVISIBLE);
                 } catch (Exception e) {
                     GoUtils.DisplayToast(MainActivity.this, getResources().getString(R.string.app_error_search));
@@ -666,7 +670,7 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
         if (snapshot.position != null) {
             LatLng position = RouteEditorActivity.toMap(snapshot.position);
             mCurrentLat = position.latitude; mCurrentLon = position.longitude; isFirstLoc = false;
-            mBaiduMap.setMyLocationEnabled(true);
+            mBaiduMap.setMyLocationEnabled(false); // Real and mock positions use separately labeled markers.
             mBaiduMap.setMyLocationData(new MyLocationData.Builder().latitude(position.latitude)
                     .longitude(position.longitude).accuracy(1).direction((float) snapshot.bearingDegrees).build());
         }
@@ -805,6 +809,7 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
         mButtonStart.setImageResource(R.drawable.ic_position);
         mMarkLatLngMap = null;
         mBaiduMap.clear();
+        if (positionControls != null) positionControls.mapCleared();
         mBaiduMap.setMyLocationEnabled(false);
         mRealLocationMode = true;
         mLocClient.stop();
@@ -814,11 +819,12 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
             @Override public void located(android.location.Location fix) {
                 if (isDestroyed() || !mRealLocationMode) return;
                 mHasRealFix = true;
+                if (positionControls != null) positionControls.remember(fix);
                 mRealState = "真实定位";
                 double[] bd = MapUtils.wgs2bd09(fix.getLongitude(), fix.getLatitude());
                 mCurrentLat = bd[1]; mCurrentLon = bd[0];
                 isFirstLoc = false;
-                mBaiduMap.setMyLocationEnabled(true);
+                mBaiduMap.setMyLocationEnabled(false); // Real and mock positions use separately labeled markers.
                 mBaiduMap.setMyLocationData(new MyLocationData.Builder().latitude(bd[1]).longitude(bd[0])
                         .accuracy(fix.getAccuracy()).direction(mCurrentDirection).build());
                 mBaiduMap.animateMapStatus(MapStatusUpdateFactory.newLatLngZoom(new LatLng(bd[1], bd[0]), 18));
@@ -876,7 +882,7 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
             refreshRouteMap();
         });
         mBaiduMap.setMapType(BaiduMap.MAP_TYPE_NORMAL);
-        mBaiduMap.setMyLocationEnabled(true);
+        mBaiduMap.setMyLocationEnabled(false); // Real and mock positions use separately labeled markers.
         mBaiduMap.setOnMapTouchListener(event -> {
 
         });
@@ -1082,7 +1088,10 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
     }
 
     //地图上各按键的监听
+    private MapPositionControls positionControls;
+
     private void initMapButton() {
+        positionControls = new MapPositionControls(this, mBaiduMap, findViewById(R.id.map_position_controls));
         RadioGroup mGroupMapType = this.findViewById(R.id.RadioGroupMapType);
         mGroupMapType.setOnCheckedChangeListener((group, checkedId) -> {
             if (checkedId == R.id.mapNormal) {
@@ -1094,8 +1103,6 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
             }
         });
 
-        ImageButton curPosBtn = this.findViewById(R.id.cur_position);
-        curPosBtn.setOnClickListener(v -> resetMap());
 
         ImageButton zoomInBtn = this.findViewById(R.id.zoom_in);
         zoomInBtn.setOnClickListener(v -> mBaiduMap.animateMapStatus(MapStatusUpdateFactory.zoomIn()));
@@ -1170,12 +1177,14 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
         if (mMarkLatLngMap != null) {
             MarkerOptions ooA = new MarkerOptions().position(mMarkLatLngMap).icon(mMapIndicator);
             mBaiduMap.clear();
+            if (positionControls != null) positionControls.mapCleared();
             mBaiduMap.addOverlay(ooA);
         }
     }
 
     private void resetMap() {
         mBaiduMap.clear();
+        if (positionControls != null) positionControls.mapCleared();
         mMarkLatLngMap = null;
 
         MyLocationData locData = new MyLocationData.Builder()
@@ -1221,7 +1230,7 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
         if (mRealLocationRequest != null) mRealLocationRequest.cancel();
         if (mRealLocationMode) {
             mRealLocationMode = false;
-            mBaiduMap.setMyLocationEnabled(true);
+            mBaiduMap.setMyLocationEnabled(false); // Real and mock positions use separately labeled markers.
             mLocClient.start();
         }
         Intent serviceGoIntent = new Intent(MainActivity.this, ServiceGo.class);
@@ -1278,6 +1287,8 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
                 recordCurrentLocation(mMarkLatLngMap.longitude, mMarkLatLngMap.latitude);
 
                 mBaiduMap.clear();
+
+                if (positionControls != null) positionControls.mapCleared();
                 mMarkLatLngMap = null;
 
                 if (GoUtils.isWifiEnabled(MainActivity.this)) {
@@ -1300,6 +1311,7 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
 
                     recordCurrentLocation(mMarkLatLngMap.longitude, mMarkLatLngMap.latitude);
                     mBaiduMap.clear();
+                    if (positionControls != null) positionControls.mapCleared();
                     mMarkLatLngMap = null;
 
                     if (GoUtils.isWifiEnabled(MainActivity.this)) {

@@ -56,6 +56,8 @@ public class TrackRecognitionActivity extends BaseActivity {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
 
+    private MapPositionControls positionControls;
+
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         setContentView(R.layout.activity_track_recognition);
@@ -73,6 +75,7 @@ public class TrackRecognitionActivity extends BaseActivity {
         radius.setSelection(state == null ? 1 : state.getInt("radius", 1));
         mapView = findViewById(R.id.track_map);
         map = mapView.getMap();
+        positionControls = new MapPositionControls(this, map, findViewById(R.id.map_position_controls));
         map.setMapType(BaiduMap.MAP_TYPE_SATELLITE);
         map.getUiSettings().setRotateGesturesEnabled(false);
         map.getUiSettings().setOverlookingGesturesEnabled(false);
@@ -112,7 +115,7 @@ public class TrackRecognitionActivity extends BaseActivity {
         cameraMoving = true;
         if (recognizing) failRecognition(recognitionGeneration, "地图位置已变化，请等画面稳定后重新识别。");
         if (!recognizing && preview != null) {
-            preview = null; map.clear();
+            preview = null; map.clear(); if (positionControls != null) positionControls.mapCleared();
             status.setText("地图已调整，请重新识别并检查预览。");
         }
         updateButtons();
@@ -182,7 +185,7 @@ public class TrackRecognitionActivity extends BaseActivity {
         selectedName = poi.name == null ? "操场跑道" : poi.name;
         if (selectedName.length() > 190) selectedName = selectedName.substring(0, 190);
         preview = null;
-        map.clear();
+        map.clear(); if (positionControls != null) positionControls.mapCleared();
         map.setMapStatus(MapStatusUpdateFactory.newMapStatus(new MapStatus.Builder()
                 .target(poi.location).zoom(19).rotate(0).overlook(0).build()));
         status.setText("已选择：" + selectedName + "。等卫星图清晰后，把整个跑道放入画面，点击识别。");
@@ -193,7 +196,7 @@ public class TrackRecognitionActivity extends BaseActivity {
         if (!mapReady || recognizing || selectedName == null) return;
         recognizing = true;
         preview = null;
-        map.clear();
+        map.clear(); if (positionControls != null) positionControls.mapCleared();
         int generation = ++recognitionGeneration;
         status.setText("正在分析当前卫星图中的跑道位置、朝向和大小…");
         updateButtons();
@@ -257,7 +260,7 @@ public class TrackRecognitionActivity extends BaseActivity {
 
     private void showPreview() {
         if (!mapReady || preview == null) return;
-        map.clear();
+        map.clear(); if (positionControls != null) positionControls.mapCleared();
         List<LatLng> positions = new ArrayList<>();
         for (RoutePoint point : preview.points) positions.add(RouteEditorActivity.toMap(point));
         map.addOverlay(new PolylineOptions().points(positions).color(0xff00e5ff).width(8));
@@ -308,14 +311,14 @@ public class TrackRecognitionActivity extends BaseActivity {
         if (item.getItemId() == android.R.id.home) { finish(); return true; }
         return super.onOptionsItemSelected(item);
     }
-    @Override protected void onResume() { super.onResume(); mapView.onResume(); }
-    @Override protected void onPause() { mapView.onPause(); super.onPause(); }
+    @Override protected void onResume() { super.onResume(); mapView.onResume(); positionControls.resume(); }
+    @Override protected void onPause() { positionControls.pause(); mapView.onPause(); super.onPause(); }
     @Override protected void onDestroy() {
         searchGeneration++; recognitionGeneration++;
         handler.removeCallbacksAndMessages(null);
         if (search != null) search.destroy();
         worker.shutdownNow();
-        mapView.onDestroy();
+        positionControls.destroy(); mapView.onDestroy();
         super.onDestroy();
     }
 }

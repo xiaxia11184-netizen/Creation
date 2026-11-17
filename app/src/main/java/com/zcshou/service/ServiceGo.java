@@ -43,7 +43,9 @@ import java.util.List;
 
 public class ServiceGo extends Service {
     private static volatile boolean sRunning;
+    private static volatile RoutePoint sMockPosition;
     public static boolean isRunning() { return sRunning; }
+    public static RoutePoint getMockPosition() { return sRunning ? sMockPosition : null; }
     public static final String FLOATING_CONTROLS_KEY = "setting_floating_controls";
     // 定位相关变量
     public static final double DEFAULT_LAT = 36.667662;
@@ -153,6 +155,7 @@ public class ServiceGo extends Service {
     @Override
     public void onDestroy() {
         sRunning = false;
+        sMockPosition = null;
         isStop = true;
         mLocHandler.removeCallbacksAndMessages(null);
         mRoutePlayer.stop();
@@ -363,6 +366,7 @@ public class ServiceGo extends Service {
 
     private void setLocationGPS() {
         try {
+            if (!isStop) sMockPosition = new RoutePoint(mCurLat, mCurLng, mCurAlt);
             // 尽可能模拟真实的 GPS 数据
             Location loc = new Location(LocationManager.GPS_PROVIDER);
             loc.setAccuracy(Criteria.ACCURACY_FINE);    // 设定此位置的估计水平精度，以米为单位。
@@ -464,6 +468,7 @@ public class ServiceGo extends Service {
         /** Stop publishing and remove mock providers synchronously before requesting a real fix. */
         public void stopMockLocation() {
             isStop = true;
+            sMockPosition = null;
             mLocHandler.removeCallbacksAndMessages(null);
             mRoutePlayer.stop();
             stopJoystickMotion();

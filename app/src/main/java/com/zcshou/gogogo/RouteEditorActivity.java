@@ -46,6 +46,8 @@ public class RouteEditorActivity extends BaseActivity {
     private String lapDraft = "1";
     private EditText lapInput;
 
+    private MapPositionControls positionControls;
+
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         setContentView(R.layout.activity_route_editor);
@@ -59,6 +61,7 @@ public class RouteEditorActivity extends BaseActivity {
         if (!Double.isFinite(altitude)) altitude = 55;
         mapView = findViewById(R.id.editor_map);
         map = mapView.getMap();
+        positionControls = new MapPositionControls(this, map, findViewById(R.id.map_position_controls));
         map.getUiSettings().setRotateGesturesEnabled(false);
         map.getUiSettings().setOverlookingGesturesEnabled(false);
         closed = findViewById(R.id.editor_closed);
@@ -68,6 +71,7 @@ public class RouteEditorActivity extends BaseActivity {
             @Override public void onMapClick(LatLng point) { addMapPoint(point); }
             @Override public void onMapPoiClick(MapPoi poi) { addMapPoint(poi.getPosition()); }
         });
+        map.setOnMarkerClickListener(marker -> { addMapPoint(marker.getPosition()); return true; });
         LatLng center = new LatLng(state == null ? getIntent().getDoubleExtra(EXTRA_LATITUDE, 36.667662)
                 : state.getDouble("center_lat"), state == null ? getIntent().getDoubleExtra(EXTRA_LONGITUDE, 117.027707)
                 : state.getDouble("center_lon"));
@@ -144,7 +148,7 @@ public class RouteEditorActivity extends BaseActivity {
         findViewById(R.id.editor_undo).setEnabled(draft.size() > 0);
         findViewById(R.id.editor_save).setEnabled(draft.size() >= 2);
         if (!mapReady) return;
-        map.clear();
+        map.clear(); if (positionControls != null) positionControls.mapCleared();
         List<LatLng> positions = new ArrayList<>();
         for (RoutePoint point : draft.points()) positions.add(toMap(point));
         if (positions.size() > 1) {
@@ -243,7 +247,7 @@ public class RouteEditorActivity extends BaseActivity {
         if (item.getItemId() == android.R.id.home) { onBackPressed(); return true; }
         return super.onOptionsItemSelected(item);
     }
-    @Override protected void onResume() { super.onResume(); mapView.onResume(); }
-    @Override protected void onPause() { draft.endStroke(); mapView.onPause(); super.onPause(); }
-    @Override protected void onDestroy() { mapView.onDestroy(); super.onDestroy(); }
+    @Override protected void onResume() { super.onResume(); mapView.onResume(); positionControls.resume(); }
+    @Override protected void onPause() { draft.endStroke(); positionControls.pause(); mapView.onPause(); super.onPause(); }
+    @Override protected void onDestroy() { positionControls.destroy(); mapView.onDestroy(); super.onDestroy(); }
 }
