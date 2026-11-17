@@ -71,7 +71,11 @@ public class RouteEditorActivity extends BaseActivity {
             @Override public void onMapClick(LatLng point) { addMapPoint(point); }
             @Override public void onMapPoiClick(MapPoi poi) { addMapPoint(poi.getPosition()); }
         });
-        map.setOnMarkerClickListener(marker -> { addMapPoint(marker.getPosition()); return true; });
+        map.setOnMarkerClickListener(marker -> {
+            positionControls.showDetails(marker);
+            addMapPoint(marker.getPosition());
+            return true;
+        });
         LatLng center = new LatLng(state == null ? getIntent().getDoubleExtra(EXTRA_LATITUDE, 36.667662)
                 : state.getDouble("center_lat"), state == null ? getIntent().getDoubleExtra(EXTRA_LONGITUDE, 117.027707)
                 : state.getDouble("center_lon"));

@@ -5,6 +5,10 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.location.Location;
 import android.location.LocationManager;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Path;
 import android.os.Handler;
 import android.os.Looper;
 import android.graphics.drawable.GradientDrawable;
@@ -68,6 +72,7 @@ final class MapPositionControls {
             if (point == null) GoUtils.DisplayToast(activity, "尚未开启虚拟定位");
             else center(point);
         });
+        map.setOnMarkerClickListener(this::showDetails);
     }
 
     private TextView button(LinearLayout parent, String title, int color) {
@@ -158,26 +163,57 @@ final class MapPositionControls {
         RoutePoint mock = ServiceGo.getMockPosition();
         mockButton.setAlpha(mock == null ? .5f : 1);
         if (real != null) {
-            if (realIcon == null) realIcon = icon("● 真实 · 上次 " + time(), 0xff1565c0);
+            if (realIcon == null) realIcon = icon(false);
             if (realMarker == null) realMarker = marker(real, realIcon);
         }
         if (mock != null) {
-            if (mockIcon == null) mockIcon = icon("◆ 虚拟位置", 0xff7b36bd);
+            if (mockIcon == null) mockIcon = icon(true);
             if (mockMarker == null) mockMarker = marker(mock, mockIcon);
             else mockMarker.setPosition(RouteEditorActivity.toMap(mock));
         } else if (mockMarker != null) { mockMarker.remove(); mockMarker = null; }
     }
-    private BitmapDescriptor icon(String title, int color) {
-        TextView label = new TextView(activity); label.setText(title); label.setTextColor(color);
-        label.setTextSize(12); label.setTypeface(null, android.graphics.Typeface.BOLD);
-        label.setPadding(dp(9), dp(6), dp(9), dp(6));
-        GradientDrawable shape = new GradientDrawable(); shape.setColor(0xfaffffff);
-        shape.setCornerRadius(dp(12)); shape.setStroke(dp(2), color); label.setBackground(shape);
-        return BitmapDescriptorFactory.fromView(label);
+    boolean showDetails(Marker marker) {
+        if (marker == realMarker) {
+            GoUtils.DisplayToast(activity, "蓝色圆点：上次真实位置 · " + time());
+            return true;
+        }
+        if (marker == mockMarker) {
+            GoUtils.DisplayToast(activity, "紫色菱形：当前虚拟位置");
+            return true;
+        }
+        return false;
+    }
+
+    private BitmapDescriptor icon(boolean mock) {
+        // Both glyphs are centered on the exact coordinate. Keep the real circle
+        // larger so its blue rim remains visible when the two positions coincide.
+        int size = dp(36);
+        Bitmap bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bitmap);
+        canvas.scale(size / 36f, size / 36f);
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        if (mock) {
+            diamond(canvas, paint, 12, 0xff7b36bd);
+            diamond(canvas, paint, 9, 0xffffffff);
+            diamond(canvas, paint, 6, 0xff7b36bd);
+            paint.setColor(0xffffffff); canvas.drawCircle(18, 18, 2, paint);
+        } else {
+            paint.setColor(0x331565c0); canvas.drawCircle(18, 18, 17, paint);
+            paint.setColor(0xff1565c0); canvas.drawCircle(18, 18, 14, paint);
+            paint.setColor(0xffffffff); canvas.drawCircle(18, 18, 11, paint);
+            paint.setColor(0xff1565c0); canvas.drawCircle(18, 18, 7, paint);
+        }
+        return BitmapDescriptorFactory.fromBitmap(bitmap);
+    }
+    private void diamond(Canvas canvas, Paint paint, float radius, int color) {
+        Path path = new Path();
+        path.moveTo(18, 18 - radius); path.lineTo(18 + radius, 18);
+        path.lineTo(18, 18 + radius); path.lineTo(18 - radius, 18); path.close();
+        paint.setColor(color); canvas.drawPath(path, paint);
     }
     private Marker marker(RoutePoint point, BitmapDescriptor icon) {
         return (Marker) map.addOverlay(new MarkerOptions().position(RouteEditorActivity.toMap(point))
-                .icon(icon).anchor(icon == realIcon ? 0 : 1, 1).zIndex(20));
+                .icon(icon).anchor(.5f, .5f).zIndex(icon == realIcon ? 20 : 21));
     }
     private void clearMarkers() {
         if (realMarker != null) realMarker.remove();
