@@ -43,6 +43,11 @@ public final class AssistiveControls {
     private View current;
     private View animatedContent;
     private boolean transitioning;
+    private int anchorX, anchorY, panelX, panelY;
+    private static final long EXPAND_MS = 180;
+    private static final long COLLAPSE_MS = 140;
+    private final android.view.animation.Interpolator decisiveEase =
+            new android.view.animation.PathInterpolator(.16f, 1f, .3f, 1f);
     private TextView state, pause, joystick;
     private boolean expanded, right;
     private float vertical;
@@ -105,6 +110,8 @@ public final class AssistiveControls {
         place();
         animatedContent = current;
         if (panel) {
+            panelX = params.x;
+            panelY = params.y;
             // A transparent, touchable backdrop consumes the dismissing tap so it
             // cannot accidentally activate a control in the application below.
             FrameLayout backdrop = new FrameLayout(context);
@@ -122,17 +129,24 @@ public final class AssistiveControls {
             params.height = WindowManager.LayoutParams.MATCH_PARENT;
         }
         try {
-            windows.addView(current, params);
             View content = animatedContent;
-            content.setPivotX(right ? content.getMeasuredWidth() - dp(28) : dp(28));
-            content.setPivotY(dp(28));
-            content.setAlpha(0);
-            content.setScaleX(panel ? .35f : .8f);
-            content.setScaleY(panel ? .35f : .8f);
-            transitioning = true;
-            content.animate().alpha(1).scaleX(1).scaleY(1).setDuration(panel ? 220 : 160)
-                    .setInterpolator(new android.view.animation.DecelerateInterpolator())
-                    .withEndAction(() -> { if (animatedContent == content) transitioning = false; }).start();
+            content.setPivotX(0);
+            content.setPivotY(0);
+            // Start at the actual button rectangle, including near the bottom edge.
+            // No fade-out/fade-in gap: position and size change together in one beat.
+            if (panel) {
+                content.setScaleX((float) dp(56) / content.getMeasuredWidth());
+                content.setScaleY((float) dp(56) / content.getMeasuredHeight());
+                content.setTranslationX(anchorX - panelX);
+                content.setTranslationY(anchorY - panelY);
+            }
+            windows.addView(current, params);
+            if (panel) {
+                transitioning = true;
+                content.animate().scaleX(1).scaleY(1).translationX(0).translationY(0)
+                        .setDuration(EXPAND_MS).setInterpolator(decisiveEase)
+                        .withEndAction(() -> { if (animatedContent == content) transitioning = false; }).start();
+            }
             handler.post(refresh);
             if (!panel) handler.postDelayed(fade, 3000);
         } catch (SecurityException | WindowManager.BadTokenException e) {
@@ -143,13 +157,20 @@ public final class AssistiveControls {
 
     private void transition(boolean panel, Runnable after) {
         if (current == null || transitioning) return;
+        if (panel) {
+            anchorX = params.x;
+            anchorY = params.y;
+            render(true);
+            return;
+        }
         transitioning = true;
         handler.removeCallbacks(fade);
         View outgoing = animatedContent;
         outgoing.animate().cancel();
-        outgoing.animate().alpha(0).scaleX(panel ? 1.08f : .35f).scaleY(panel ? 1.08f : .35f)
-                .setDuration(panel ? 90 : 180)
-                .setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator())
+        outgoing.animate().scaleX((float) dp(56) / outgoing.getWidth())
+                .scaleY((float) dp(56) / outgoing.getHeight())
+                .translationX(anchorX - panelX).translationY(anchorY - panelY)
+                .setDuration(COLLAPSE_MS).setInterpolator(decisiveEase)
                 .withEndAction(() -> {
                     if (animatedContent != outgoing) return;
                     render(panel);
