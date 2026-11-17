@@ -42,6 +42,7 @@ public class OptionalOverlayInstrumentedTest {
         SharedPreferences preferences = PreferenceManager.getDefaultSharedPreferences(context);
         boolean hadSetting = preferences.contains(ServiceGo.FLOATING_CONTROLS_KEY);
         boolean oldSetting = preferences.getBoolean(ServiceGo.FLOATING_CONTROLS_KEY, false);
+        String oldHistory = preferences.getString("played_route_history_v1", null);
         // A saved 'on' value with missing permission must also leave location working.
         preferences.edit().putBoolean(ServiceGo.FLOATING_CONTROLS_KEY, true).commit();
         CountDownLatch connected = new CountDownLatch(1);
@@ -67,12 +68,28 @@ public class OptionalOverlayInstrumentedTest {
             assertEquals(30, fixed.getLatitude(), 1e-6);
             assertEquals(120, fixed.getLongitude(), 1e-6);
 
-            onMain(() -> binder.get().startDemoRoute());
             double speed = binder.get().getRouteSpeedSetting().metersPerSecond;
+            com.zcshou.route.RoutePoint start = new com.zcshou.route.RoutePoint(30, 120, 55);
+            onMain(() -> binder.get().startRoute(java.util.Arrays.asList(start, start.destination(90, 10000)), speed));
             Location first = awaitFix(speed);
             SystemClock.sleep(1200);
             Location moved = awaitFix(speed);
             assertTrue("Route should advance without any overlay", first.distanceTo(moved) > 0.05);
+
+            // A foreground service must keep publishing after the UI client disconnects.
+            context.unbindService(connection); bound = false; binder.set(null);
+            SystemClock.sleep(1000);
+            Location background = awaitFix(speed);
+            assertTrue("Unbinding the page must not stop route movement", moved.distanceTo(background) > 0.05);
+            bound = context.bindService(service, connection, 0);
+            assertTrue("Must reconnect to the existing service without starting it again", bound);
+            long reconnectDeadline = SystemClock.elapsedRealtime() + 3000;
+            while (binder.get() == null && SystemClock.elapsedRealtime() < reconnectDeadline) SystemClock.sleep(50);
+            assertNotNull("Service should reconnect", binder.get());
+            assertTrue(binder.get().isMocking());
+            Location reconnected = awaitFix(speed);
+            assertTrue("Reconnecting must not reset position to the route origin", start.distanceTo(
+                    new com.zcshou.route.RoutePoint(reconnected.getLatitude(), reconnected.getLongitude(), 55)) > 0.1);
 
             onMain(() -> binder.get().pauseRoute());
             Location paused = awaitFix(0);
@@ -90,6 +107,8 @@ public class OptionalOverlayInstrumentedTest {
             SharedPreferences.Editor restore = preferences.edit();
             if (hadSetting) restore.putBoolean(ServiceGo.FLOATING_CONTROLS_KEY, oldSetting);
             else restore.remove(ServiceGo.FLOATING_CONTROLS_KEY);
+            if (oldHistory == null) restore.remove("played_route_history_v1");
+            else restore.putString("played_route_history_v1", oldHistory);
             restore.commit();
         }
     }

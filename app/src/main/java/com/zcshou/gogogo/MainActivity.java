@@ -156,6 +156,7 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
     private boolean isMockServStart = false;
     private ServiceGo.ServiceGoBinder mServiceBinder;
     private ServiceConnection mConnection;
+    private boolean mServiceBound;
     private FloatingActionButton mButtonStart;
     private android.app.Dialog mRouteDialog;
     private boolean mHasRealFix;
@@ -225,6 +226,14 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
             @Override
             public void onServiceConnected(ComponentName name, IBinder service) {
                 mServiceBinder = (ServiceGo.ServiceGoBinder)service;
+                if (!mServiceBinder.isMocking()) { stopGoLocation(); return; }
+                isMockServStart = true;
+                mMarkLatLngMap = null;
+                RoutePoint actual = mServiceBinder.getCurrentPosition();
+                LatLng current = RouteEditorActivity.toMap(actual);
+                mCurrentLat = current.latitude; mCurrentLon = current.longitude;
+                isFirstLoc = false;
+                mButtonStart.setImageResource(R.drawable.ic_fly);
                 if (mRouteDialog != null && mRouteDialog.isShowing()) mServiceBinder.setRouteControlsVisible(true);
                 if (mPendingRoute != null) {
                     List<RoutePoint> pending = mPendingRoute;
@@ -239,6 +248,9 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
             @Override
             public void onServiceDisconnected(ComponentName name) {
                 mServiceBinder = null;
+                isMockServStart = false;
+                mHasRealFix = false;
+                mRealState = "模拟服务已停止";
             }
         };
 
@@ -250,6 +262,11 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
 
         if (!BuildConfig.DEBUG) checkUpdateVersion(false);
         consumeSettingsAction(getIntent());
+        // Reconnect only to an existing started service: opening a page must never create a mock session.
+        if (ServiceGo.isRunning()) {
+            mServiceBound = bindService(new Intent(this, ServiceGo.class), mConnection, 0);
+            isMockServStart = mServiceBound;
+        }
     }
 
     @Override protected void onNewIntent(Intent intent) {
@@ -300,11 +317,8 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
         XLog.i("MainActivity: onDestroy");
         if (mRouteDialog != null) mRouteDialog.dismiss();
 
-        if (isMockServStart) {
-            unbindService(mConnection); // 解绑服务，服务要记得解绑，不要造成内存泄漏
-            Intent serviceGoIntent = new Intent(MainActivity.this, ServiceGo.class);
-            stopService(serviceGoIntent);
-        }
+        // The explicitly started foreground service owns the mock session, not this screen.
+        if (mServiceBound) { unbindService(mConnection); mServiceBound = false; }
         unregisterReceiver(mDownloadBdRcv);
 
         mSensorManager.unregisterListener(this);
@@ -1213,18 +1227,19 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
         serviceGoIntent.putExtra(ALT_MSG_ID, alt);
 
         startForegroundService(serviceGoIntent);
-        bindService(serviceGoIntent, mConnection, BIND_AUTO_CREATE);
+        mServiceBound = bindService(serviceGoIntent, mConnection, BIND_AUTO_CREATE);
         XLog.d("startForegroundService: ServiceGo");
 
         isMockServStart = true;
     }
 
     private void stopGoLocation() {
+        if (mServiceBinder != null) mServiceBinder.stopMockLocation();
         mPendingRoutePlan = null;
         mHasRealFix = false;
         mRealState = "模拟已停止 · 等待真实位置";
         mPendingRoute = null;
-        unbindService(mConnection); // 解绑服务，服务要记得解绑，不要造成内存泄漏
+        if (mServiceBound) { unbindService(mConnection); mServiceBound = false; }
         Intent serviceGoIntent = new Intent(MainActivity.this, ServiceGo.class);
         stopService(serviceGoIntent);
         isMockServStart = false;

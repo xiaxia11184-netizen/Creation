@@ -41,6 +41,8 @@ import com.zcshou.utils.GoUtils;
 import java.util.List;
 
 public class ServiceGo extends Service {
+    private static volatile boolean sRunning;
+    public static boolean isRunning() { return sRunning; }
     public static final String FLOATING_CONTROLS_KEY = "setting_floating_controls";
     // 定位相关变量
     public static final double DEFAULT_LAT = 36.667662;
@@ -122,6 +124,7 @@ public class ServiceGo extends Service {
         addTestProviderGPS();
 
         initNotification();
+        sRunning = true;
 
         updateFloatingControls();
 
@@ -147,6 +150,7 @@ public class ServiceGo extends Service {
 
     @Override
     public void onDestroy() {
+        sRunning = false;
         isStop = true;
         mLocHandler.removeCallbacksAndMessages(null);
         mRoutePlayer.stop();
@@ -195,7 +199,9 @@ public class ServiceGo extends Service {
                 .setSmallIcon(R.mipmap.ic_launcher)
                 .build();
 
-        startForeground(SERVICE_GO_NOTE_ID, notification);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
+            startForeground(SERVICE_GO_NOTE_ID, notification, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
+        else startForeground(SERVICE_GO_NOTE_ID, notification);
     }
 
     private void initJoyStick() {
@@ -413,6 +419,8 @@ public class ServiceGo extends Service {
 
     @MainThread
     public class ServiceGoBinder extends Binder {
+        public boolean isMocking() { return !isStop; }
+        public RoutePoint getCurrentPosition() { return new RoutePoint(mCurLat, mCurLng, mCurAlt); }
         /** Stop publishing and remove mock providers synchronously before requesting a real fix. */
         public void stopMockLocation() {
             isStop = true;
