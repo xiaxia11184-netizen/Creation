@@ -17,6 +17,7 @@ import android.view.ViewConfiguration;
 import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.widget.LinearLayout;
+import android.widget.FrameLayout;
 import android.widget.TextView;
 
 import androidx.preference.PreferenceManager;
@@ -28,7 +29,6 @@ public final class AssistiveControls {
         boolean moving();
         boolean paused();
         void togglePause();
-        void openApp();
         void showJoystick();
         void hideJoystick();
         void stopLocation();
@@ -41,6 +41,8 @@ public final class AssistiveControls {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final WindowManager.LayoutParams params = new WindowManager.LayoutParams();
     private View current;
+    private View animatedContent;
+    private boolean transitioning;
     private TextView state, pause, joystick;
     private boolean expanded, right;
     private float vertical;
@@ -78,6 +80,9 @@ public final class AssistiveControls {
 
     public void hide() {
         handler.removeCallbacksAndMessages(null);
+        if (animatedContent != null) animatedContent.animate().cancel();
+        animatedContent = null;
+        transitioning = false;
         if (current != null) {
             current.animate().cancel();
             windows.removeViewImmediate(current);
@@ -98,14 +103,58 @@ public final class AssistiveControls {
         current.measure(View.MeasureSpec.makeMeasureSpec(params.width, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
         place();
+        animatedContent = current;
+        if (panel) {
+            // A transparent, touchable backdrop consumes the dismissing tap so it
+            // cannot accidentally activate a control in the application below.
+            FrameLayout backdrop = new FrameLayout(context);
+            FrameLayout.LayoutParams card = new FrameLayout.LayoutParams(params.width, -2);
+            card.leftMargin = params.x;
+            card.topMargin = params.y;
+            backdrop.addView(current, card);
+            current.setOnClickListener(v -> { });
+            backdrop.setContentDescription("点击面板外收起定位快捷面板");
+            backdrop.setOnClickListener(v -> transition(false, null));
+            current = backdrop;
+            params.x = 0;
+            params.y = 0;
+            params.width = WindowManager.LayoutParams.MATCH_PARENT;
+            params.height = WindowManager.LayoutParams.MATCH_PARENT;
+        }
         try {
             windows.addView(current, params);
+            View content = animatedContent;
+            content.setPivotX(right ? content.getMeasuredWidth() - dp(28) : dp(28));
+            content.setPivotY(dp(28));
+            content.setAlpha(0);
+            content.setScaleX(panel ? .35f : .8f);
+            content.setScaleY(panel ? .35f : .8f);
+            transitioning = true;
+            content.animate().alpha(1).scaleX(1).scaleY(1).setDuration(panel ? 220 : 160)
+                    .setInterpolator(new android.view.animation.DecelerateInterpolator())
+                    .withEndAction(() -> { if (animatedContent == content) transitioning = false; }).start();
             handler.post(refresh);
             if (!panel) handler.postDelayed(fade, 3000);
         } catch (SecurityException | WindowManager.BadTokenException e) {
             current = null;
             android.util.Log.w("AssistiveControls", "Overlay unavailable", e);
         }
+    }
+
+    private void transition(boolean panel, Runnable after) {
+        if (current == null || transitioning) return;
+        transitioning = true;
+        handler.removeCallbacks(fade);
+        View outgoing = animatedContent;
+        outgoing.animate().cancel();
+        outgoing.animate().alpha(0).scaleX(panel ? 1.08f : .35f).scaleY(panel ? 1.08f : .35f)
+                .setDuration(panel ? 90 : 180)
+                .setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator())
+                .withEndAction(() -> {
+                    if (animatedContent != outgoing) return;
+                    render(panel);
+                    if (after != null && current != null) after.run();
+                }).start();
     }
 
     private int[] area() {
@@ -142,20 +191,23 @@ public final class AssistiveControls {
         button.setBackground(surface(0xe622242a, 18));
         button.setElevation(dp(6));
         button.setContentDescription("定位快捷按钮，点击展开，拖动可移动");
-        button.setOnClickListener(v -> render(true));
+        button.setOnClickListener(v -> transition(true, null));
         button.setOnTouchListener(new View.OnTouchListener() {
             float downX, downY;
             int startX, startY;
-            boolean dragged;
+            boolean dragged, tracking;
             @Override public boolean onTouch(View view, MotionEvent event) {
                 switch (event.getActionMasked()) {
                     case MotionEvent.ACTION_DOWN:
+                        tracking = !transitioning;
+                        if (!tracking) return true;
                         view.animate().cancel(); view.setAlpha(1);
                         handler.removeCallbacks(fade);
                         downX = event.getRawX(); downY = event.getRawY();
                         startX = params.x; startY = params.y; dragged = false;
                         return true;
                     case MotionEvent.ACTION_MOVE:
+                        if (!tracking || transitioning) return true;
                         float dx = event.getRawX() - downX, dy = event.getRawY() - downY;
                         if (Math.hypot(dx, dy) > ViewConfiguration.get(context).getScaledTouchSlop()) dragged = true;
                         if (dragged) {
@@ -167,6 +219,8 @@ public final class AssistiveControls {
                         return true;
                     case MotionEvent.ACTION_UP:
                     case MotionEvent.ACTION_CANCEL:
+                        if (!tracking || transitioning) return true;
+                        tracking = false;
                         if (!dragged && event.getActionMasked() == MotionEvent.ACTION_UP) view.performClick();
                         else {
                             int[] size = area();
@@ -195,19 +249,15 @@ public final class AssistiveControls {
         panel.addView(state, new LinearLayout.LayoutParams(-1, dp(32)));
         LinearLayout row = new LinearLayout(context);
         panel.addView(row);
-        add(row, "⌂\n主界面", () -> { render(false); actions.openApp(); });
         pause = add(row, "Ⅱ\n暂停", () -> { actions.togglePause(); refreshState(); });
         joystick = add(row, "⊕\n摇杆", () -> {
-            if (!actions.moving()) { render(false); actions.showJoystick(); }
+            if (!actions.moving()) transition(false, actions::showJoystick);
         });
         joystick.setAlpha(actions.moving() ? .35f : 1);
         // Do not let manual movement compete with an active route.
-        row.getChildAt(2).setEnabled(!actions.moving());
-        LinearLayout bottom = new LinearLayout(context);
-        panel.addView(bottom);
-        TextView stop = add(bottom, "■\n停止定位", actions::stopLocation);
+        joystick.setEnabled(!actions.moving());
+        TextView stop = add(row, "■\n停止定位", actions::stopLocation);
         stop.setTextColor(0xffffa59d);
-        add(bottom, "﹀\n收起", () -> render(false));
         return panel;
     }
 

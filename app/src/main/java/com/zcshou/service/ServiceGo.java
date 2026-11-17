@@ -278,10 +278,6 @@ public class ServiceGo extends Service {
             @Override public void togglePause() {
                 if (paused()) mBinder.resumeRoute(); else mBinder.pauseRoute();
             }
-            @Override public void openApp() {
-                startActivity(new Intent(ServiceGo.this, MainActivity.class)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP));
-            }
             @Override public void showJoystick() {
                 if (mRouteOwnsLocation || mRouteControlsVisible || isStop) return;
                 if (mJoyStick == null) initJoyStick();
