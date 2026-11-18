@@ -73,8 +73,8 @@ class QuotaTest {
     }
 
     @Test fun widgetPreviewUsesTheSameRenderer() {
-        val width = 156
-        val scale = 4
+        val width = 146
+        val scale = 5
         val face = Snapshot(Window(68), Window(42)).face(1L, true)
         val report = File("build/reports/pixel-preview.argb")
         report.parentFile?.mkdirs()

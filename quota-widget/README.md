@@ -55,6 +55,6 @@ APK 位于 `app/build/outputs/apk/debug/app-debug.apk`。如通过 USB 安装，
 
 ## 视觉素材
 
-[原始参考图](design/reference.png)保留在设计目录。卡片使用约 2.5∶1 的参考比例。米白底色、深灰阶梯边框、太阳与云、蓝色钟表、红顶日历、白花和棕土均以代码重画。两行都进入冬天时，太阳换为雪花。草叶、花朵和像素字使用固定网格，只有草坪末端按实际物理像素裁切。启动器选择器预览 PNG 来自同一个 Kotlin 绘制器。
+[原始参考图](design/reference.png)和[像素近景参考图](design/pixel-reference.png)保留在设计目录。卡片使用约 2.4∶1 的参考比例。米白底色、单线阶梯边框、天气图标、像素数字、草叶、花朵和棕土均在同一像素网格中绘制。两行都进入冬天时，太阳换为雪花。草坪末端按实际物理像素裁切。启动器选择器预览 PNG 来自同一个 Kotlin 绘制器。
 
 更新预览资源时，先运行 :app:testDebugUnitTest，再执行 python design/render-preview.py。
