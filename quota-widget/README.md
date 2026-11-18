@@ -1,0 +1,60 @@
+# 额度草坪
+
+独立的 Kotlin Android 应用，提供两个动态草坪组成的 2×1 桌面小组件。项目可单独在 Android Studio 打开，应用包名为 `com.pixelquota.widget`，支持 Android 8.0 及以上。
+
+## 安装与模拟模式
+
+1. 安装 [Debug APK](app/build/outputs/apk/debug/app-debug.apk)，打开「额度草坪」。
+2. 从桌面长按打开小组件列表，添加「额度草坪」。Android 12 起会向启动器声明默认 2×1。旧版本按启动器网格换算。
+3. 默认开启模拟模式，上行为周额度 68%，下行为 5 小时额度 42%。桌面右下角的小蓝标表示模拟，点击卡片可打开详情。
+4. 移动任意滑块，App 预览和桌面一起更新。模拟模式缺少真实重置时间，显示 `--`。
+
+## 连接 Windows 以使用真实数据
+
+电脑需安装 Node.js 22 或以上、OpenSSL 3 和 Codex CLI。通过 Codex CLI 的官方 ChatGPT 登录流程登录。在 PowerShell 进入此目录，然后运行：
+
+```powershell
+codex login status
+node .\bridge\quota-bridge.mjs --once
+Get-NetIPAddress -AddressFamily IPv4 | Select-Object InterfaceAlias,IPAddress
+node .\bridge\quota-bridge.mjs --bind 192.168.1.23
+```
+
+把示例 IP 换成电脑的 Wi-Fi 或以太网局域网地址。最后一行会生成包含 HTTPS 地址、证书指纹和随机配对密钥的配对码。通过可信渠道将这一行传到手机，在详情关闭模拟模式、粘贴配对码并保存。配对码可授权读取额度，请勿公开。Android 会固定验证该证书，并校验 HTTPS 主机名。
+
+- 手机须能通过同一局域网访问电脑，电脑需要保持开机和桥接程序运行。如 Windows 防火墙询问，只允许专用网络访问所选 TCP 端口（默认 8843），无需路由器公网端口转发。来宾 Wi-Fi 可能阻止设备互访。
+- `--port` 可换端口，`--openssl` 可指定 OpenSSL 的可执行文件路径，`--codex` 可指定 Codex 的原生可执行文件路径。Windows 上支持自动发现 npm 安装或可直接执行的 `codex.exe`。
+- 同一 IP 重启程序会沿用用户目录下的证书与配对密钥。IP 变更后需要重新配对。若配对码泄露、证书到期或需要轮换，停止程序并重命名 `%LOCALAPPDATA%\PixelQuotaBridge\<电脑IP>`，再运行和配对。桥接程序通过 stdio 使用 CLI 的登录状态，传给手机的只有额度快照与时间戳。
+- 每次取样由 `account/rateLimits/read` 返回。只取 `codex` 计量桶，按 300 与 10080 分钟识别窗口，显示 `100 − usedPercent`。缺失窗口显示 `--`。此接口用于 Codex 额度。ChatGPT 聊天消息限额和 API Token 使用量没有并入。CLI 的 `/status` 可用于交叉查看，脚本通过 App Server 的结构化字段读取。
+
+[Codex App Server 额度协议](https://learn.chatgpt.com/docs/app-server#6-rate-limits-chatgpt) · [CLI 命令](https://learn.chatgpt.com/docs/developer-commands?surface=cli)
+
+## 自动同步与离线
+
+配对或添加真实模式组件后发起一次同步，后台随后由 WorkManager 按 15 分钟周期请求调度，省电模式或后台限制可能延迟。删除最后一个组件或开启模拟模式会停止周期同步。网络或上游失败时保留最后一份有效快照，详情显示失败。取样超过 45 分钟或已越过已知的重置时刻时，桌面显示琥珀色小标。重置时刻已到时倒计时切换为 `--`，等待下一份可靠快照。组件只有在可见状态变化或启动器要求重绘时才重发画面。模拟值、配对与真实快照保存在应用私有存储中。
+
+## 构建与验收
+
+使用 JDK 17、Android SDK 36 和 Gradle Wrapper：
+
+```powershell
+.\gradlew.bat :app:testDebugUnitTest :app:assembleDebug
+node --test .\bridge\quota-bridge.test.mjs
+```
+
+APK 位于 `app/build/outputs/apk/debug/app-debug.apk`。如通过 USB 安装，使用 `adb install -r app/build/outputs/apk/debug/app-debug.apk`。
+
+| 真机操作 | 预期结果 |
+| --- | --- |
+| 在 2×1 中分别调到 0、1、24、25、49、50、74、75、99、100% | 0% 只显示灰轨，1% 仍有短草坪，100% 填满可用轨道。跨区间颜色渐变，花只在空间允许时出现。最大数字和倒计时互不遮挡。 |
+| 将周额度升到 100%、5 小时额度降到 1%，再把两条都降到 0% | 两行独立变化，最后两条均无草坪。 |
+| 配对后和电脑端 `--once` 或 CLI 状态对照 | 两条百分比与各自重置时间一致。没有重置时间的窗口显示 `--`。 |
+| 成功同步后断开手机网络，或关闭 Windows 桥接程序，等待后台同步 | 旧额度保留，详情显示同步失败。超过阈值出现琥珀色提示。重新联网后恢复同步。 |
+| 删除后重新添加，随后重启手机 | 已保存模式和额度恢复。系统允许后台任务运行后继续更新。 |
+| 在不同桌面网格、显示大小下查看 | 启动器提供 2×1 时保持横向双行，各行草坪、百分比及倒计时仍在各自区域。 |
+
+## 视觉素材
+
+[原始参考图](design/reference.png)保留在设计目录。参考图的米纸底色、深灰阶梯边框、蓝色钟表与红顶日历、白花和棕土均以代码重画。参考图的样例卡片、天气装饰和季节标签未纳入桌面组件。草叶、花朵和像素字使用固定网格，只有草坪末端按实际物理像素裁切。启动器选择器预览 PNG 来自同一个 Kotlin 绘制器。
+
+更新预览资源时，先运行 :app:testDebugUnitTest，再执行 python design/render-preview.py。
