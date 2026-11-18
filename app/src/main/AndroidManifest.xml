@@ -87,7 +87,7 @@
         <activity
             android:name=".WelcomeActivity"
             android:exported="true"
-            android:theme="@style/AppTheme.NoActionBar"
+            android:theme="@style/WelcomeTheme"
             >
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

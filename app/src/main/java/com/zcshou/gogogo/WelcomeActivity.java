@@ -27,139 +27,98 @@ import androidx.preference.PreferenceManager;
 
 import com.zcshou.utils.GoUtils;
 
-import java.util.ArrayList;
 
 public class WelcomeActivity extends AppCompatActivity {
-    private static SharedPreferences preferences;
+    private SharedPreferences preferences;
     private static final String KEY_ACCEPT_AGREEMENT = "KEY_ACCEPT_AGREEMENT";
     private static final String KEY_ACCEPT_PRIVACY = "KEY_ACCEPT_PRIVACY";
 
-    private static boolean isPermission = false;
     private static final int SDK_PERMISSION_REQUEST = 127;
-    private static final ArrayList<String> ReqPermissions = new ArrayList<>();
 
     private CheckBox checkBox;
     private Boolean mAgreement;
     private Boolean mPrivacy;
 
-    @Override
-    protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
+    private HelloWelcomeView hello;
+    private boolean resumed, navigating, animationComplete, permissionAsked;
 
+    @Override protected void onCreate(Bundle state) {
+        super.onCreate(state);
         setContentView(R.layout.activity_welcome);
-
-        // 生成默认参数的值（一定要尽可能早的调用，因为后续有些界面可能需要使用参数）
+        getWindow().setStatusBarColor(0xff6b94ce);
+        getWindow().setNavigationBarColor(0xffeeaf91);
         PreferenceManager.setDefaultValues(this, R.xml.preferences_main, false);
-
-        Button startBtn = findViewById(R.id.startButton);
-        startBtn.setOnClickListener(v -> startMainActivity());
-
+        hello = findViewById(R.id.hello_animation);
+        hello.restore(state == null ? 0 : state.getFloat("hello_progress", 0));
+        animationComplete = hello.progress() >= 1;
+        permissionAsked = state != null && state.getBoolean("permission_asked");
+        hello.setFinished(() -> { animationComplete = true; maybeEnter(); });
+        findViewById(R.id.welcome_status).setOnClickListener(v -> {
+            permissionAsked = false;
+            maybeEnter();
+        });
         checkAgreementAndPrivacy();
+        updateConsent();
     }
 
-    @Override
-    protected void onPause() {
-        super.onPause();
+    @Override protected void onResume() {
+        super.onResume(); resumed = true;
+        animationComplete |= hello.progress() >= 1;
+        hello.play(); maybeEnter();
     }
-
-    @Override
-    protected void onResume() {
-        super.onResume();
+    @Override protected void onPause() {
+        resumed = false; hello.pause(); super.onPause();
     }
-
-    @Override
-    protected void onStop() {
-        super.onStop();
+    @Override protected void onSaveInstanceState(Bundle state) {
+        state.putFloat("hello_progress", hello.progress());
+        state.putBoolean("permission_asked", permissionAsked);
+        super.onSaveInstanceState(state);
     }
+    @Override protected void onDestroy() { hello.pause(); super.onDestroy(); }
 
-    @Override
-    protected void onDestroy() {
-        super.onDestroy();
+    private boolean hasLocationPermission() {
+        return checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                || checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
     }
-
-    @Override
-    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
-        if (requestCode == SDK_PERMISSION_REQUEST) {
-            for (int i = 0; i < ReqPermissions.size(); i++) {
-                if (grantResults[i] != PackageManager.PERMISSION_GRANTED) {
-                    GoUtils.DisplayToast(this, getResources().getString(R.string.app_error_permission));
-                    return;
-                }
+    private void maybeEnter() {
+        if (!resumed || navigating || !animationComplete || isFinishing() || isDestroyed()) return;
+        if (!Boolean.TRUE.equals(mAgreement) || !Boolean.TRUE.equals(mPrivacy)) return;
+        if (!hasLocationPermission()) {
+            if (!permissionAsked) {
+                permissionAsked = true;
+                requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,
+                        Manifest.permission.ACCESS_COARSE_LOCATION}, SDK_PERMISSION_REQUEST);
+            } else {
+                showStatus("需要定位权限。点击这里重试；若已禁止询问，请到系统设置中允许定位后返回。");
             }
-            isPermission = true;
-        }
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-    }
-
-    private void checkDefaultPermissions() {
-        // 定位精确位置
-        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-            ReqPermissions.add(Manifest.permission.ACCESS_FINE_LOCATION);
-        }
-
-        if (checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-            ReqPermissions.add(Manifest.permission.ACCESS_COARSE_LOCATION);
-        }
-
-        /*
-         * 读写权限和电话状态权限非必要权限(建议授予)只会申请一次，用户同意或者禁止，只会弹一次
-         */
-        // 读写权限
-        if (checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
-            ReqPermissions.add(Manifest.permission.READ_EXTERNAL_STORAGE);
-        }
-
-        // 读取电话状态权限
-        if (checkSelfPermission(Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED) {
-            ReqPermissions.add(Manifest.permission.READ_PHONE_STATE);
-        }
-
-        if (ReqPermissions.isEmpty()) {
-            isPermission = true;
-        } else {
-            requestPermissions(ReqPermissions.toArray(new String[0]), SDK_PERMISSION_REQUEST);
-        }
-    }
-
-    private void startMainActivity() {
-        if (!checkBox.isChecked()) {
-            GoUtils.DisplayToast(this, getResources().getString(R.string.app_error_agreement));
             return;
         }
-
-        if (!GoUtils.isNetworkAvailable(this)) {
-            GoUtils.DisplayToast(this, getResources().getString(R.string.app_error_network));
-            return;
-        }
-
-        if (!GoUtils.isGpsOpened(this)) {
-            GoUtils.DisplayToast(this, getResources().getString(R.string.app_error_gps));
-            return;
-        }
-
-        if (isPermission) {
-            Intent intent = new Intent(WelcomeActivity.this, MainActivity.class);
-            startActivity(intent);
-            WelcomeActivity.this.finish();
-        } else {
-            checkDefaultPermissions();
-        }
+        navigating = true;
+        startActivity(new Intent(this, MainActivity.class));
+        overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
+        finish();
     }
-
+    @Override public void onRequestPermissionsResult(int code, @NonNull String[] permissions,
+                                                     @NonNull int[] results) {
+        super.onRequestPermissionsResult(code, permissions, results);
+        if (code == SDK_PERMISSION_REQUEST) maybeEnter();
+    }
+    private void showStatus(String text) {
+        findViewById(R.id.welcome_consent).setVisibility(View.VISIBLE);
+        TextView status = findViewById(R.id.welcome_status);
+        status.setVisibility(View.VISIBLE); status.setText(text);
+    }
+    private void updateConsent() {
+        boolean agreed = Boolean.TRUE.equals(mAgreement) && Boolean.TRUE.equals(mPrivacy);
+        checkBox.setVisibility(agreed ? View.GONE : View.VISIBLE);
+        findViewById(R.id.welcome_consent).setVisibility(agreed ? View.GONE : View.VISIBLE);
+    }
     private void doAcceptation() {
-        if (mAgreement && mPrivacy) {
-            checkBox.setChecked(true);
-            checkDefaultPermissions();
-        } else {
-            checkBox.setChecked(false);
-        }
-        //实例化Editor对象
-        SharedPreferences.Editor editor = preferences.edit();
-        //存入数据
-        editor.putBoolean(KEY_ACCEPT_AGREEMENT, mAgreement);
-        editor.putBoolean(KEY_ACCEPT_PRIVACY, mPrivacy);
-        //提交修改
-        editor.apply();
+        checkBox.setChecked(Boolean.TRUE.equals(mAgreement) && Boolean.TRUE.equals(mPrivacy));
+        preferences.edit().putBoolean(KEY_ACCEPT_AGREEMENT, mAgreement)
+                .putBoolean(KEY_ACCEPT_PRIVACY, mPrivacy).apply();
+        updateConsent();
+        checkBox.post(this::maybeEnter);
     }
 
     private void showAgreementDialog() {
@@ -275,7 +234,7 @@ public class WelcomeActivity extends AppCompatActivity {
 
         if (mPrivacy && mAgreement) {
             checkBox.setChecked(true);
-            checkDefaultPermissions();
+            updateConsent();
         } else {
             checkBox.setChecked(false);
         }
