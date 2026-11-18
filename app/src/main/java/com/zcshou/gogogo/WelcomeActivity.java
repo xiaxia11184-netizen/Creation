@@ -44,6 +44,13 @@ public class WelcomeActivity extends AppCompatActivity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        if (!isTaskRoot() && Intent.ACTION_MAIN.equals(getIntent().getAction())
+                && getIntent().hasCategory(Intent.CATEGORY_LAUNCHER)) {
+            finish();
+            return;
+        }
+        navigating = state != null && state.getBoolean("map_opened");
+        if (navigating) return;
         setContentView(R.layout.activity_welcome);
         getWindow().setStatusBarColor(0xff6b94ce);
         getWindow().setNavigationBarColor(0xffeeaf91);
@@ -63,18 +70,29 @@ public class WelcomeActivity extends AppCompatActivity {
 
     @Override protected void onResume() {
         super.onResume(); resumed = true;
+        if (isFinishing()) return;
+        if (navigating) {
+            finish();
+            return;
+        }
         animationComplete |= hello.progress() >= 1;
         hello.play(); maybeEnter();
     }
     @Override protected void onPause() {
-        resumed = false; hello.pause(); super.onPause();
+        resumed = false;
+        if (hello != null) hello.pause();
+        super.onPause();
     }
     @Override protected void onSaveInstanceState(Bundle state) {
-        state.putFloat("hello_progress", hello.progress());
+        if (hello != null) state.putFloat("hello_progress", hello.progress());
+        state.putBoolean("map_opened", navigating);
         state.putBoolean("permission_asked", permissionAsked);
         super.onSaveInstanceState(state);
     }
-    @Override protected void onDestroy() { hello.pause(); super.onDestroy(); }
+    @Override protected void onDestroy() {
+        if (hello != null) hello.pause();
+        super.onDestroy();
+    }
 
     private boolean hasLocationPermission() {
         return checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
@@ -94,9 +112,9 @@ public class WelcomeActivity extends AppCompatActivity {
             return;
         }
         navigating = true;
+        // Retain the launcher root so reopening the app brings its current screen forward.
         startActivity(new Intent(this, MainActivity.class));
         overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
-        finish();
     }
     @Override public void onRequestPermissionsResult(int code, @NonNull String[] permissions,
                                                      @NonNull int[] results) {

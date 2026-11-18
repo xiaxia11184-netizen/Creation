@@ -49,6 +49,11 @@ final class FeatureMenu extends LinearLayout {
         updateTitle(title, name, expanded);
         title.setOnClickListener(v -> {
             boolean open = children.getVisibility() != VISIBLE;
+            android.transition.TransitionSet transition = new android.transition.TransitionSet()
+                    .addTransition(new android.transition.ChangeBounds())
+                    .addTransition(new android.transition.Fade());
+            transition.setDuration(200);
+            android.transition.TransitionManager.beginDelayedTransition(this, transition);
             children.setVisibility(open ? VISIBLE : GONE);
             updateTitle(title, name, open);
         });

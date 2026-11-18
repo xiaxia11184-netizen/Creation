@@ -30,10 +30,11 @@ final class ThemeColors {
     static void apply(AppCompatActivity activity) {
         applyStyle(activity);
         int color = COLORS[selected(activity)];
-        activity.getWindow().setStatusBarColor(Color.rgb((int) (Color.red(color) * .8),
-                (int) (Color.green(color) * .8), (int) (Color.blue(color) * .8)));
-        View decor = activity.getWindow().getDecorView();
-        decor.setSystemUiVisibility(decor.getSystemUiVisibility() & ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+        activity.getWindow().setStatusBarColor(0xfff4f6f9);
+        androidx.core.view.WindowInsetsControllerCompat systemBars =
+                androidx.core.view.WindowCompat.getInsetsController(activity.getWindow(), activity.getWindow().getDecorView());
+        systemBars.setAppearanceLightStatusBars(true);
+        systemBars.show(androidx.core.view.WindowInsetsCompat.Type.statusBars());
         if (activity.getSupportActionBar() != null)
             activity.getSupportActionBar().setBackgroundDrawable(new ColorDrawable(color));
         tint(activity.findViewById(android.R.id.content), color);
@@ -46,12 +47,14 @@ final class ThemeColors {
         if (view instanceof Toolbar) {
             Toolbar bar = (Toolbar) view;
             android.graphics.drawable.GradientDrawable surface = new android.graphics.drawable.GradientDrawable();
-            surface.setColor(color); surface.setCornerRadius(20 * view.getResources().getDisplayMetrics().density);
-            bar.setBackground(surface); bar.setTitleTextColor(Color.WHITE);
-            if (bar.getNavigationIcon() != null) bar.getNavigationIcon().mutate().setTint(Color.WHITE);
+            boolean mapSearch = view.getId() == R.id.toolbar;
+            int ink = mapSearch ? 0xff33475a : Color.WHITE;
+            surface.setColor(mapSearch ? Color.WHITE : color);
+            surface.setCornerRadius(20 * view.getResources().getDisplayMetrics().density);
+            bar.setBackground(surface); bar.setTitleTextColor(ink);
+            if (bar.getNavigationIcon() != null) bar.getNavigationIcon().mutate().setTint(ink);
             if (bar.getOverflowIcon() != null) bar.getOverflowIcon().mutate().setTint(Color.WHITE);
-        } else if (view.getId() == R.id.nav_header_root) view.setBackgroundColor(color);
-        else if (view instanceof FloatingActionButton) {
+        } else if (view instanceof FloatingActionButton) {
             ((FloatingActionButton) view).setBackgroundTintList(ColorStateList.valueOf(color));
         } else if (view instanceof CompoundButton) {
             ((CompoundButton) view).setButtonTintList(accent);

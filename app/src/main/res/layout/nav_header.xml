@@ -1,6 +1,0 @@
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/nav_header_root" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="20dp" android:background="?attr/colorPrimary">
-<ImageView android:layout_width="48dp" android:layout_height="48dp" android:src="@mipmap/ic_launcher_round" android:contentDescription="@null"/>
-<TextView android:id="@+id/app_name" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:text="身随意动" android:textSize="22sp" android:textStyle="bold" android:textColor="#FFFFFF"/>
-<TextView android:id="@+id/app_version" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="12sp" android:textColor="#E4F5F2"/>
-<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="选择位置，规划你的移动" android:textSize="13sp" android:textColor="#FFFFFF"/>
-</LinearLayout>

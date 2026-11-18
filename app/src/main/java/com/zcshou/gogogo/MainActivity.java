@@ -200,10 +200,15 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
 
         Toolbar toolbar = findViewById(R.id.toolbar);
         setSupportActionBar(toolbar);
+        if (getSupportActionBar() != null) getSupportActionBar().setDisplayShowTitleEnabled(false);
+        findViewById(R.id.map_search_prompt).setOnClickListener(v -> {
+            if (searchItem != null) searchItem.expandActionView();
+        });
 
         DrawerLayout drawer = findViewById(R.id.drawer_layout);
         ActionBarDrawerToggle toggle = new ActionBarDrawerToggle(
                 this, drawer, toolbar, R.string.nav_drawer_open, R.string.nav_drawer_close);
+        toggle.getDrawerArrowDrawable().setColor(0xff33475a);
         drawer.addDrawerListener(toggle);
         toggle.syncState();
 
@@ -347,7 +352,10 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
 
     @Override
     public void onBackPressed() {
-        moveTaskToBack(false);
+        DrawerLayout drawer = findViewById(R.id.drawer_layout);
+        if (drawer.isDrawerOpen(GravityCompat.START)) drawer.closeDrawer(GravityCompat.START);
+        else if (searchItem != null && searchItem.isActionViewExpanded()) searchItem.collapseActionView();
+        else moveTaskToBack(true);
     }
 
     @Override
@@ -356,6 +364,7 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
         getMenuInflater().inflate(R.menu.menu_main, menu);
         //找到searchView
         searchItem = menu.findItem(R.id.action_search);
+        if (searchItem.getIcon() != null) searchItem.getIcon().mutate().setTint(0xff526475);
         searchItem.setOnActionExpandListener(new  MenuItem.OnActionExpandListener() {
             @Override
             public boolean onMenuItemActionCollapse(MenuItem item) {
@@ -395,6 +404,7 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
         });
 
         searchView = (SearchView) searchItem.getActionView();
+        searchView.setQueryHint("搜索地点、地址");
         searchView.setIconified(false);// 设置searchView处于展开状态
         searchView.onActionViewExpanded();// 当展开无输入内容的时候，没有关闭的图标
         searchView.setIconifiedByDefault(true);//默认为true在框内，设置false则在框外
@@ -756,10 +766,6 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
             return true;
         });
 
-        // 直接获取第 0 个头部视图
-        View headerView = mNavigationView.getHeaderView(0);
-        TextView app_version = headerView.findViewById(R.id.app_version);
-        app_version.setText(GoUtils.getVersionName(this));
     }
 
     private void openFeature(FeatureMenu.Action action) {

@@ -5,7 +5,6 @@
     android:id="@+id/drawer_layout"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:fitsSystemWindows="true"
     tools:openDrawer="start">
 
     <include
@@ -21,7 +20,6 @@
         android:layout_marginVertical="8dp"
         android:background="@drawable/ui_surface"
         android:clipToOutline="true"
-        app:headerLayout="@layout/nav_header"
         app:menu="@menu/menu_nav" />
 
 </androidx.drawerlayout.widget.DrawerLayout>
