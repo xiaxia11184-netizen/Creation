@@ -47,24 +47,26 @@ class QuotaTest {
 
     @Test fun fillTracksPercentIndependentlyWithoutOverflow() {
         val soil = 0xffa16d49.toInt()
+        val weekY = PixelArt.WEEK_ROW + PixelArt.SOIL_OFFSET
+        val fiveY = PixelArt.FIVE_ROW + PixelArt.SOIL_OFFSET
         for (width in listOf(108, 123, 124, 150, 186)) {
             for (scale in listOf(1, 3, 5)) {
                 val stride = width * scale
                 fun draw(week: Int, five: Int) = PixelArt.render(width, scale,
                     Snapshot(Window(week, 7 * 86_400L), Window(five, 300L)).face(1, false))
                 fun row(pixels: IntArray, y: Int) = pixels.sliceArray(y * stride until (y + 1) * stride)
-                val full = row(draw(100, 100), 14 * scale)
+                val full = row(draw(100, 100), weekY * scale)
                 val track = full.count { it == soil }
                 assertTrue(track > 10)
                 for (level in levels) {
-                    val top = row(draw(level, 42), 14 * scale)
+                    val top = row(draw(level, 42), weekY * scale)
                     assertEquals(PixelArt.filledPixels(track, level), top.count { it == soil })
                     assertTrue(top.indices.all { top[it] != soil || full[it] == soil })
-                    assertArrayEquals(row(draw(68, 42), 31 * scale), row(draw(level, 42), 31 * scale))
+                    assertArrayEquals(row(draw(68, 42), fiveY * scale), row(draw(level, 42), fiveY * scale))
                 }
                 val recovering = draw(99, 1)
-                assertTrue(row(recovering, 14 * scale).count { it == soil } > track / 2)
-                assertTrue(row(recovering, 31 * scale).count { it == soil } > 0)
+                assertTrue(row(recovering, weekY * scale).count { it == soil } > track / 2)
+                assertTrue(row(recovering, fiveY * scale).count { it == soil } > 0)
                 assertFalse(draw(0, 0).contains(soil))
             }
         }
