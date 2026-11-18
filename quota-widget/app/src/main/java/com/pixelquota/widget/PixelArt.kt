@@ -15,14 +15,25 @@ internal object PixelArt {
     private const val TRACK = 0xffe6e2dc.toInt()
 
     private val font = mapOf(
-        '0' to "699996", '1' to "262227", '2' to "69124f", '3' to "e1611e",
-        '4' to "26af22", '5' to "f8e11e", '6' to "68e996", '7' to "f12444",
-        '8' to "696996", '9' to "699716", '%' to "dd24bb", '-' to "000c00",
-        'h' to "88e999", 'm' to "00eaaa", 'd' to "117997"
+        '0' to "erhhhhre",
+        '1' to "4ck4444v",
+        '2' to "er36coov",
+        '3' to "uv3e33vu",
+        '4' to "6eiivv22",
+        '5' to "vvou33vu",
+        '6' to "eogujhre",
+        '7' to "vv366ccc",
+        '8' to "erhehhre",
+        '9' to "evrrf3fe",
+        '%' to "pp2248jj",
+        '-' to "000uu000",
+        'h' to "ooourrrr",
+        'm' to "000qvlll",
+        'd' to "333frrrf"
     )
     private val clock = listOf(
-        "....bbbbbb....", "..bbccccccbb..", ".bcwwwwwwwwcb.", ".bcwwiwwwwwcb.",
-        "bcwwwiwwwwwwcb", "bcwwwiwwwwwwcb", "bcwwwiiwwwwwcb", "bcwwwwwiwwwwcb",
+        "....bbbbbb....", "..bbccccccbb..", ".bcwwwwwwwwcb.", ".bcwwwwwwwwcb.",
+        "bcwwwwwwwwwwcb", "bcwwwwwwwwwwcb", "bcwwwwwwwwwwcb", "bcwwwwwwwwwwcb",
         "bcwwwwwwwwwwcb", "bcwwwwwwwwwwcb", ".bcwwwwwwwwcb.", ".bccwwwwcccb.",
         "..bbccccccbb..", "....bbbbbb...."
     )
@@ -114,35 +125,44 @@ internal object PixelArt {
         val pixels = IntArray(stride * HEIGHT * scale)
         private var limit = stride
 
-        fun rect(left: Int, top: Int, right: Int, bottom: Int, color: Int) {
-            val x = left * scale
-            val end = minOf(right * scale, limit)
+        fun rect(left: Int, top: Int, right: Int, bottom: Int, color: Int) =
+            fineRect(left * 2, top * 2, right * 2, bottom * 2, color)
+
+        // Fine artwork uses half-cell coordinates, snapped to the output pixel grid.
+        private fun fineRect(left: Int, top: Int, right: Int, bottom: Int, color: Int) {
+            fun snap(value: Int) = (value * scale + 1) / 2
+            val x = snap(left)
+            val end = minOf(snap(right), limit)
             if (x >= end) return
-            for (y in top * scale until bottom * scale) {
+            for (y in snap(top) until snap(bottom)) {
                 pixels.fill(color, y * stride + x, y * stride + end)
             }
         }
 
         fun frame(x: Int, y: Int, w: Int, h: Int, color: Int, corner: Int = 3) {
-            val insets = if (corner <= 3) intArrayOf(3, 1, 1)
-                else intArrayOf(corner, corner - 3, corner - 5, 2, 1, 1)
-            for ((step, inset) in insets.withIndex()) {
-                rect(x + inset, y + step, x + w - inset, y + step + 1, color)
-                rect(x + inset, y + h - step - 1, x + w - inset, y + h - step, color)
+            val insets = if (corner <= 3) intArrayOf(6, 4, 2, 1)
+                else intArrayOf(16, 12, 10, 8, 6, 5, 4, 3, 2, 1)
+            val right = (x + w) * 2
+            val bottom = (y + h) * 2
+            for ((step, template) in insets.withIndex()) {
+                val inset = if (corner <= 3) template else (template * corner + 7) / 8
+                fineRect(x * 2 + inset, y * 2 + step, right - inset, y * 2 + step + 1, color)
+                fineRect(x * 2 + inset, bottom - step - 1, right - inset, bottom - step, color)
             }
-            rect(x, y + insets.size, x + w, y + h - insets.size, color)
+            fineRect(x * 2, y * 2 + insets.size, right, bottom - insets.size, color)
         }
 
-        private fun label(value: String, x: Int, y: Int, zoom: Int, color: Int, narrow: Boolean = false) {
-            fun columnX(column: Int) = x + if (narrow) column * 3 / 2 else column * zoom
+        private fun label(value: String, x: Int, row: Int, w: Int, h: Int, color: Int) {
+            val y = row * 2 + (28 - h) / 2
+            val columns = value.length * 6 - 1
             value.forEachIndexed { index, letter ->
-                font[letter]?.forEachIndexed { row, bits ->
-                    val mask = bits.digitToInt(16)
-                    for (column in 0..3) {
-                        if (mask and (8 shr column) != 0) {
-                            val offset = index * 5 + column
-                            val py = y + row * zoom
-                            rect(columnX(offset), py, columnX(offset + 1), py + zoom, color)
+                font[letter]?.forEachIndexed { line, bits ->
+                    val mask = bits.digitToInt(32)
+                    for (column in 0..4) {
+                        if (mask and (16 shr column) != 0) {
+                            val offset = index * 6 + column
+                            fineRect(x + offset * w / columns, y + line * h / 8,
+                                x + (offset + 1) * w / columns, y + (line + 1) * h / 8, color)
                         }
                     }
                 }
@@ -150,11 +170,11 @@ internal object PixelArt {
         }
 
         fun sprite(sprite: List<String>, x: Int, y: Int) {
+            fun empty(column: Int, row: Int) = sprite.getOrNull(row)?.getOrNull(column).let { it == null || it == '.' }
             sprite.forEachIndexed { iy, line ->
-                line.forEachIndexed { ix, pixel ->
+                line.forEachIndexed pixel@{ ix, pixel ->
                     val color = when (pixel) {
                         'b' -> BLUE
-                        'i' -> INK
                         'r' -> 0xffdf5d56.toInt()
                         's' -> 0xfff1967e.toInt()
                         'w' -> 0xfffffdf7.toInt()
@@ -164,17 +184,33 @@ internal object PixelArt {
                         'n' -> 0xfff8bc2f.toInt()
                         else -> null
                     }
-                    color?.let { rect(x + ix, y + iy, x + ix + 1, y + iy + 1, it) }
+                    if (color == null) return@pixel
+                    val left = empty(ix - 1, iy)
+                    val right = empty(ix + 1, iy)
+                    val top = empty(ix, iy - 1)
+                    val bottom = empty(ix, iy + 1)
+                    val px = (x + ix) * 2
+                    val py = (y + iy) * 2
+                    if (left == right || top == bottom) {
+                        fineRect(px, py, px + 2, py + 2, color)
+                    } else {
+                        fineRect(px + (if (left && top) 1 else 0), py, px + (if (right && top) 1 else 2), py + 1, color)
+                        fineRect(px + (if (left && bottom) 1 else 0), py + 1, px + (if (right && bottom) 1 else 2), py + 2, color)
+                    }
                 }
             }
         }
 
         fun row(y: Int, icon: List<String>, percent: String, level: Int?, reset: String) {
             sprite(icon, 6, y + (14 - icon.size) / 2)
+            if (icon === clock) {
+                fineRect(25, y * 2 + 7, 27, y * 2 + 16, INK)
+                fineRect(27, y * 2 + 14, 29, y * 2 + 17, INK)
+                fineRect(29, y * 2 + 15, 31, y * 2 + 18, INK)
+                fineRect(31, y * 2 + 16, 32, y * 2 + 18, INK)
+            }
             rect(23, y + 2, 24, y + 12, 0xffbfb7ac.toInt())
             val resetText = reset.take(3)
-            val resetZoom = if ((width >= 144 && resetText.length <= 2) || width >= 170) 2 else 1
-            val resetWidth = (resetText.length * 5 - 1) * resetZoom
             val trackX = 56
             val resetColumn = width - 6 - when {
                 width >= 170 -> 28
@@ -182,9 +218,11 @@ internal object PixelArt {
                 else -> 14
             }
             val trackEnd = resetColumn - 3
-            label(percent, 26, y + 1, 2, INK, narrow = percent.length == 4)
-            label(resetText, resetColumn + (width - 6 - resetColumn - resetWidth) / 2,
-                y + (14 - 6 * resetZoom) / 2, resetZoom, BLUE)
+            val percentWidth = minOf(percent.length * 19 - 3, 56)
+            label(percent, 52, y, percentWidth, 25, INK)
+            val resetWidth = minOf((width - 6 - resetColumn) * 2, resetText.length * 18 - 3)
+            label(resetText, resetColumn + width - 6 - resetWidth / 2,
+                y, resetWidth, if (resetWidth >= 30) 23 else 17, BLUE)
 
             frame(trackX, y + 3, trackEnd - trackX, 11, INK)
             rect(trackX + 2, y + 5, trackEnd - 2, y + 12, TRACK)
@@ -212,14 +250,24 @@ internal object PixelArt {
                     else -> 0
                 }
                 val top = if (end && visible > 1) 7 else 5 - tuft
+                val tip = (y + top) * 2
+                val halfX = px * 2
+                val slope = if (end) 0 else (i * 3 + i / 4) % 2
                 val snow = palette.snow > ((i * 7 + 3) % 17) / 17f
-                rect(px, y + top, px + 1, y + 12, palette.outline)
+                fineRect(halfX, tip, halfX + 1, (y + 12) * 2, palette.outline)
+                fineRect(halfX + 1, tip + slope, halfX + 2, (y + 12) * 2, palette.outline)
                 if (visible == 1 || !end) {
                     rect(px, y + top + 1, px + 1, y + 11, palette.body)
-                    rect(px, y + top + 1, px + 1, y + top + 3,
-                        if (snow) 0xfff4fafc.toInt() else palette.top)
-                    if ((i * 7 + i / 5) % 17 < 5) rect(px, y + 8, px + 1, y + 9, palette.top)
-                    if ((i * 3) % 7 < 4) rect(px, y + 10, px + 1, y + 11, palette.shadow)
+                    val cap = if (snow) 0xfff4fafc.toInt() else palette.top
+                    fineRect(halfX, tip + 1, halfX + 1, tip + 4 + slope, cap)
+                    fineRect(halfX + 1, tip + 1 + slope, halfX + 2, tip + 4, cap)
+                    if ((i * 7 + i / 5) % 17 < 8) {
+                        val fleckY = y * 2 + 13 + i % 5
+                        fineRect(halfX + slope, fleckY, halfX + slope + 1, fleckY + 2, palette.top)
+                    }
+                    if ((i * 3) % 7 < 4) {
+                        fineRect(halfX, y * 2 + 20 + slope, halfX + 2, y * 2 + 22, palette.shadow)
+                    }
                     if (snow) rect(px, y + 7, px + 1, y + 9, 0xffdbe9ef.toInt())
                 }
                 if (!end && i % 4 == 0) rect(px, y + 11, px + 1, y + 12, 0xffb78659.toInt())
@@ -232,8 +280,11 @@ internal object PixelArt {
                 val flowerY = y + (i % 2)
                 rect(px - 2, flowerY + 1, px + 3, flowerY + 5, palette.outline)
                 rect(px - 1, flowerY, px + 2, flowerY + 6, palette.outline)
-                rect(px - 1, flowerY + 1, px + 2, flowerY + 5, 0xfffffcef.toInt())
-                rect(px, flowerY + 2, px + 1, flowerY + 4, 0xffe6b734.toInt())
+                val center = px * 2 + 1
+                val petalY = flowerY * 2
+                fineRect(center - 3, petalY + 3, center + 4, petalY + 9, 0xfffffcef.toInt())
+                fineRect(center - 2, petalY + 1, center + 3, petalY + 11, 0xfffffcef.toInt())
+                fineRect(center - 1, petalY + 4, center + 2, petalY + 8, 0xffe6b734.toInt())
             }
             limit = stride
         }
