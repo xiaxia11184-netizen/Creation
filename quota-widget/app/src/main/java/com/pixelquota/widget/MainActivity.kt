@@ -161,7 +161,7 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
         }
         updating = false
         if (preview.width > 0) {
-            preview.setImageBitmap(WidgetDisplay.image(face, preview.width, dp(92)))
+            preview.setImageBitmap(WidgetDisplay.image(this, face, preview.width, dp(92)))
         }
     }
 

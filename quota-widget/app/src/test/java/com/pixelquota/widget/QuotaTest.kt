@@ -2,11 +2,16 @@ package com.pixelquota.widget
 
 import java.io.DataOutputStream
 import java.io.File
+import javax.imageio.ImageIO
 import org.junit.Assert.*
 import org.junit.Test
 
 class QuotaTest {
     private val levels = listOf(0, 1, 24, 25, 49, 50, 74, 75, 99, 100)
+    private val sprites by lazy {
+        val image = ImageIO.read(File("src/main/res/drawable-nodpi/season_atlas.png"))
+        PixelArt.Sprites(image.getRGB(0, 0, image.width, image.height, null, 0, image.width))
+    }
 
     @Test fun countdownUsesOnlyKnownFutureResets() {
         val now = 1_000L
@@ -33,15 +38,11 @@ class QuotaTest {
         val states = (0..100).map(PixelArt::grass)
         assertEquals(4, states.last().flowers)
         assertEquals(0, states[49].flowers)
-        assertEquals(1f, states.first().snow, 0f)
-        assertEquals(0f, states[25].snow, 0f)
+        assertEquals(0f, states.first().progress, 0f)
+        assertEquals(3f, states.last().progress, 0f)
         states.zipWithNext().forEach { (left, right) ->
             assertTrue(left.flowers <= right.flowers)
-            assertTrue(left.snow >= right.snow)
-            for (shift in listOf(0, 8, 16)) {
-                val delta = (left.body shr shift and 255) - (right.body shr shift and 255)
-                assertTrue(kotlin.math.abs(delta) <= 14)
-            }
+            assertTrue(right.progress - left.progress in 0f..0.07f)
         }
     }
 
@@ -53,7 +54,7 @@ class QuotaTest {
             for (scale in listOf(1, 3, 5)) {
                 val stride = width * scale
                 fun draw(week: Int, five: Int) = PixelArt.render(width, scale,
-                    Snapshot(Window(week, 7 * 86_400L), Window(five, 300L)).face(1, false))
+                    Snapshot(Window(week, 7 * 86_400L), Window(five, 300L)).face(1, false), sprites)
                 fun row(pixels: IntArray, y: Int) = pixels.sliceArray(y * stride until (y + 1) * stride)
                 val full = row(draw(100, 100), weekY * scale)
                 val track = full.count { it == soil }
@@ -81,7 +82,7 @@ class QuotaTest {
         DataOutputStream(report.outputStream().buffered()).use { stream ->
             stream.writeInt(width * scale)
             stream.writeInt(PixelArt.HEIGHT * scale)
-            PixelArt.render(width, scale, face).forEach(stream::writeInt)
+            PixelArt.render(width, scale, face, sprites).forEach(stream::writeInt)
         }
     }
 }

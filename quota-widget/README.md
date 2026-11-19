@@ -24,6 +24,7 @@ node .\bridge\quota-bridge.mjs --bind 192.168.1.23
 
 - 手机须能通过同一局域网访问电脑，电脑需要保持开机和桥接程序运行。如 Windows 防火墙询问，只允许专用网络访问所选 TCP 端口（默认 8843），无需路由器公网端口转发。来宾 Wi-Fi 可能阻止设备互访。
 - `--port` 可换端口，`--openssl` 可指定 OpenSSL 的可执行文件路径，`--codex` 可指定 Codex 的原生可执行文件路径。Windows 上支持自动发现 npm 安装或可直接执行的 `codex.exe`。
+- 若装有 Git for Windows，且 PowerShell 找不到 `openssl`，可在启动桥接的命令后追加 `--openssl "$env:ProgramFiles\Git\usr\bin\openssl.exe"`。
 - 同一 IP 重启程序会沿用用户目录下的证书与配对密钥。IP 变更后需要重新配对。若配对码泄露、证书到期或需要轮换，停止程序并重命名 `%LOCALAPPDATA%\PixelQuotaBridge\<电脑IP>`，再运行和配对。桥接程序通过 stdio 使用 CLI 的登录状态，传给手机的只有额度快照与时间戳。
 - 每次取样由 `account/rateLimits/read` 返回。只取 `codex` 计量桶，按 300 与 10080 分钟识别窗口，显示 `100 − usedPercent`。缺失窗口显示 `--`。此接口用于 Codex 额度。ChatGPT 聊天消息限额和 API Token 使用量没有并入。CLI 的 `/status` 可用于交叉查看，脚本通过 App Server 的结构化字段读取。
 
@@ -55,6 +56,6 @@ APK 位于 `app/build/outputs/apk/debug/app-debug.apk`。如通过 USB 安装，
 
 ## 视觉素材
 
-[原始参考图](design/reference.png)和[像素近景参考图](design/pixel-reference.png)保留在设计目录。卡片使用约 2.4∶1 的参考比例。米白底色、单线阶梯边框、天气图标、像素数字、草叶、花朵和棕土均在同一像素网格中绘制。两行都进入冬天时，太阳换为雪花。草坪末端按实际物理像素裁切。启动器选择器预览 PNG 来自同一个 Kotlin 绘制器。
+[原始参考图](design/reference.png)、[像素近景参考图](design/pixel-reference.png)和[原聊天的四季素材图](design/season-reference.png)保存在设计目录。图标和四季草坪来自透明像素图集，边框、百分比、倒计时和轨道由 Kotlin 绘制。两条草坪分别按额度控制长度、四季插值和花朵数量。两行都进入冬天时，太阳换为雪花。启动器预览与桌面小组件使用同一个绘制器。
 
-更新预览资源时，先运行 :app:testDebugUnitTest，再执行 python design/render-preview.py。
+重新提取图集时，安装 Pillow 后执行 `python design/extract-atlas.py`。更新预览资源时，先运行 `:app:testDebugUnitTest`，再执行 `python design/render-preview.py`。

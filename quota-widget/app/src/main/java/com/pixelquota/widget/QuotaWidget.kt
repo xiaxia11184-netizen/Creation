@@ -7,6 +7,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.os.Bundle
 import android.os.Build
 import android.util.SizeF
@@ -45,6 +46,7 @@ class QuotaWidget : AppWidgetProvider() {
 
 internal object WidgetDisplay {
     private val faces = mutableMapOf<Int, WidgetFace>()
+    private var spriteAtlas: PixelArt.Sprites? = null
 
     fun ids(context: Context): IntArray = AppWidgetManager.getInstance(context)
         .getAppWidgetIds(ComponentName(context, QuotaWidget::class.java))
@@ -79,17 +81,34 @@ internal object WidgetDisplay {
         }
     }
 
-    fun image(face: WidgetFace, pixelWidth: Int, pixelHeight: Int): Bitmap {
+    @Synchronized fun image(context: Context, face: WidgetFace, pixelWidth: Int, pixelHeight: Int): Bitmap {
+        val sprites = spriteAtlas ?: loadSprites(context).also { spriteAtlas = it }
         val scale = minOf(pixelWidth / PixelArt.MIN_WIDTH, pixelHeight / PixelArt.HEIGHT)
             .coerceIn(1, 5)
         val width = (pixelWidth / scale).coerceIn(PixelArt.MIN_WIDTH, PixelArt.MAX_WIDTH)
-        return Bitmap.createBitmap(PixelArt.render(width, scale, face), width * scale,
+        val drawing = Bitmap.createBitmap(PixelArt.render(width, scale, face, sprites), width * scale,
             PixelArt.HEIGHT * scale, Bitmap.Config.ARGB_8888).apply { density = Bitmap.DENSITY_NONE }
+        val fit = minOf(pixelWidth.toFloat() / drawing.width, pixelHeight.toFloat() / drawing.height)
+        if (fit >= 1f) return drawing
+        val fittedWidth = (drawing.width * fit).toInt().coerceAtLeast(1)
+        val fittedHeight = (drawing.height * fit).toInt().coerceAtLeast(1)
+        return Bitmap.createScaledBitmap(drawing, fittedWidth, fittedHeight, false).also {
+            it.density = Bitmap.DENSITY_NONE
+            if (it !== drawing) drawing.recycle()
+        }
+    }
+
+    private fun loadSprites(context: Context): PixelArt.Sprites {
+        val bitmap = BitmapFactory.decodeResource(context.resources, R.drawable.season_atlas)
+        val pixels = IntArray(bitmap.width * bitmap.height)
+        bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+        bitmap.recycle()
+        return PixelArt.Sprites(pixels)
     }
 
     private fun view(context: Context, face: WidgetFace, width: Float, height: Float): RemoteViews {
         val density = context.resources.displayMetrics.density
-        val bitmap = image(face, floor(width * density).roundToInt(), floor(height * density).roundToInt())
+        val bitmap = image(context, face, floor(width * density).roundToInt(), floor(height * density).roundToInt())
         val click = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)

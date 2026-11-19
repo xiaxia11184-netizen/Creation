@@ -31,56 +31,37 @@ internal object PixelArt {
         'm' to "000qvlll",
         'd' to "333frrrf"
     )
-    private val clock = listOf(
-        "....bbbb....", "..bbvvvvbb..", ".bvwwwwwwvb.", ".vwwwiwwwwv.",
-        "bvwwwiwwwwvb", "bvwwwiwwwwvb", "bvwwwiiwwwvb", "bvwwwwwiwwvb",
-        ".vwwwwwwwwv.", ".bvwwwwwwvb.", "..bbvvvvbb..", "....bbbb...."
-    )
-    private val calendar = listOf(
-        "...b....b...", ".bbbbbbbbbb.", "brrvrrrrvrrb", "brrrrrrrrrrb",
-        "bssssssssssb", "bwwwwwwwwwwb", "bwwvwwvwwvwb", "bwwwwwwwwwwb",
-        "bwwvwwvwwvwb", "bccccccccccb", ".bbbbbbbbbb."
-    )
-    private val sun = listOf(
-        ".......g.......", ".g.....g.....g.", "..g.........g..", ".....ggggg.....",
-        "....gyyyyyg....", "...gyyyyyyng...", "...gyyyyyyng...", "gg.gyyyyynng.gg",
-        "...gyyynnng...", "...gnnnnnng...", "....gnnnnng....", ".....ggggg.....",
-        "..g.........g..", ".g.....g.....g.", ".......g......."
-    )
-    private val cloud = listOf(
-        ".....bbbb.....", "....bwwwwb....", "..bbwwwwwwbb..", ".bwwwwwwwwwwb.",
-        "bwwwwwwwwwwwwb", "bccccccccccccb", ".bbbbbbbbbbbb."
-    )
-    private val snowflake = listOf(
-        "......c......", "....c.c.c....", ".c...ccc...c.", "..c...c...c..",
-        "..cc..c..cc..", "....c.c.c....", ".....ccc.....", "ccccccccccccc",
-        ".....ccc.....", "....c.c.c....", "..cc..c..cc..", "..c...c...c..",
-        ".c...ccc...c.", "....c.c.c....", "......c......"
-    )
-    private val blade = listOf(
-        "......xx.", "xx...x+.x", "x+x.x+xx.", ".x+xx+x..", "..x+++x.."
-    )
-    private val bloom = listOf(
-        "..xx..", ".xwwx.", "xwggwx", "xwggwx", ".xwwx.", "..xx.."
-    )
+    private val transitionStarts = intArrayOf(18, 43, 68)
+    private const val TRANSITION_LENGTH = 15f
+    const val ATLAS_WIDTH = 96
+    const val ATLAS_HEIGHT = 68
+    private const val ICON_SIZE = 16
+    private const val SUN = 0
+    private const val CLOUD = 1
+    private const val CALENDAR = 2
+    private const val CLOCK = 3
+    private const val SNOWFLAKE = 4
+    private const val FLOWER = 5
+    private const val STRIP_WIDTH = 72
+    private const val STRIP_HEIGHT = 13
+    private const val SOIL = 0xffa16d49.toInt()
 
-    data class Grass(val top: Int, val body: Int, val shadow: Int, val outline: Int,
-        val flowers: Int, val snow: Float)
+    class Sprites(private val atlas: IntArray) {
+        init {
+            require(atlas.size == ATLAS_WIDTH * ATLAS_HEIGHT)
+        }
 
-    private data class Stop(val percent: Int, val body: Int)
-    private val colors = listOf(
-        Stop(0, 0xffdfe8ec.toInt()), Stop(24, 0xffc8d1ce.toInt()),
-        Stop(35, 0xffd4a34b.toInt()), Stop(49, 0xffe2b64b.toInt()),
-        Stop(62, 0xff489c35.toInt()), Stop(74, 0xff65a934.toInt()),
-        Stop(86, 0xff8abd21.toInt()), Stop(100, 0xffa3cd23.toInt())
-    )
+        fun pixel(x: Int, y: Int): Int = atlas[y * ATLAS_WIDTH + x]
+    }
+
+    data class Grass(val first: Int, val mix: Float, val flowers: Int) {
+        val progress: Float get() = first + mix
+    }
 
     fun grass(percent: Int): Grass {
         val p = percent.coerceIn(0, 100)
-        val upper = colors.indexOfFirst { it.percent >= p }.coerceAtLeast(1)
-        val a = colors[upper - 1]
-        val b = colors[upper]
-        val body = mix(a.body, b.body, (p - a.percent).toFloat() / (b.percent - a.percent))
+        val first = transitionStarts.indexOfLast { it <= p }.coerceAtLeast(0)
+        val mix = ((p - transitionStarts[first]) / TRANSITION_LENGTH).coerceIn(0f, 1f)
         val flowers = when (p) {
             in 92..100 -> 4
             in 75..91 -> 3
@@ -88,8 +69,7 @@ internal object PixelArt {
             in 50..59 -> 1
             else -> 0
         }
-        return Grass(mix(body, PAPER, .28f), body, mix(body, INK, .24f),
-            mix(body, 0xff202e19.toInt(), .56f), flowers, ((25 - p) / 25f).coerceIn(0f, 1f))
+        return Grass(first, mix, flowers)
     }
 
     fun filledPixels(trackPixels: Int, percent: Int): Int =
@@ -104,15 +84,15 @@ internal object PixelArt {
         return (0xff shl 24) or (channel(16) shl 16) or (channel(8) shl 8) or channel(0)
     }
 
-    fun render(width: Int, scale: Int, face: WidgetFace): IntArray {
-        val art = Raster(width, scale)
+    fun render(width: Int, scale: Int, face: WidgetFace, sprites: Sprites): IntArray {
+        val art = Raster(width, scale, sprites)
         art.frame(0, 0, width, HEIGHT, INK, 7)
         art.frame(1, 1, width - 2, HEIGHT - 2, PAPER, 6)
         val winter = (face.weekRemaining ?: 100) < 25 && (face.fiveRemaining ?: 100) < 25
-        art.sprite(if (winter) snowflake else sun, 12, 3)
-        art.sprite(cloud, 30, 7)
-        art.row(WEEK_ROW, calendar, face.week, face.weekRemaining, face.weekReset)
-        art.row(FIVE_ROW, clock, face.five, face.fiveRemaining, face.fiveReset)
+        art.sprite(if (winter) SNOWFLAKE else SUN, 12, 3)
+        art.sprite(CLOUD, 30, 6)
+        art.row(WEEK_ROW, CALENDAR, face.week, face.weekRemaining, face.weekReset)
+        art.row(FIVE_ROW, CLOCK, face.five, face.fiveRemaining, face.fiveReset)
         val status = when (face.indicator) {
             Indicator.NONE -> null
             Indicator.DEMO -> 0xff7595aa.toInt()
@@ -123,7 +103,7 @@ internal object PixelArt {
         return art.pixels
     }
 
-    private class Raster(val width: Int, val scale: Int) {
+    private class Raster(val width: Int, val scale: Int, private val sprites: Sprites) {
         private val stride = width * scale
         val pixels = IntArray(stride * HEIGHT * scale)
         private var limit = stride
@@ -162,34 +142,17 @@ internal object PixelArt {
             }
         }
 
-        private fun pattern(sprite: List<String>, x: Int, y: Int, colorOf: (Char) -> Int?) {
-            sprite.forEachIndexed { iy, line ->
-                line.forEachIndexed { ix, pixel ->
-                    colorOf(pixel)?.let { rect(x + ix, y + iy, x + ix + 1, y + iy + 1, it) }
+        fun sprite(slot: Int, x: Int, y: Int) {
+            for (iy in 0 until ICON_SIZE) {
+                for (ix in 0 until ICON_SIZE) {
+                    val color = sprites.pixel(slot * ICON_SIZE + ix, iy)
+                    if (color != 0) rect(x + ix, y + iy, x + ix + 1, y + iy + 1, color)
                 }
             }
         }
 
-        fun sprite(sprite: List<String>, x: Int, y: Int) {
-            pattern(sprite, x, y) {
-                when (it) {
-                    'b' -> 0xff183b5c.toInt()
-                    'v' -> 0xff326da2.toInt()
-                    'i' -> INK
-                    'r' -> 0xffea5e57.toInt()
-                    's' -> 0xffb74444.toInt()
-                    'w' -> 0xfffffdf8.toInt()
-                    'c' -> 0xffc9e1ed.toInt()
-                    'g' -> 0xffefa31b.toInt()
-                    'y' -> 0xffffdb58.toInt()
-                    'n' -> 0xfff8bc2f.toInt()
-                    else -> null
-                }
-            }
-        }
-
-        fun row(y: Int, icon: List<String>, percent: String, level: Int?, reset: String) {
-            sprite(icon, 6, y + (12 - icon.size) / 2)
+        fun row(y: Int, icon: Int, percent: String, level: Int?, reset: String) {
+            sprite(icon, 6, y)
             rect(21, y + 2, 22, y + 10, 0xffc9c7c6.toInt())
             label(percent, 25, y + 2, INK)
 
@@ -208,56 +171,41 @@ internal object PixelArt {
         }
 
         private fun lawn(x: Int, y: Int, span: Int, remaining: Int) {
-            val palette = grass(remaining)
+            val season = grass(remaining)
             val fill = filledPixels(span * scale, remaining)
             val visible = (fill + scale - 1) / scale
+            val cap = minOf(visible / 2, 4)
             limit = x * scale + fill
 
             for (i in 0 until visible) {
-                val px = x + i
-                val edge = visible > 2 && (i == 0 || i == visible - 1)
-                val clump = (i + i / 6 + i / 13) % 11
-                val top = when {
-                    edge -> 4
-                    clump in 2..4 || clump == 9 -> 2
-                    else -> 3
+                val column = when {
+                    i < cap -> i
+                    i >= visible - cap -> STRIP_WIDTH - visible + i
+                    else -> 4 + (i - cap) % (STRIP_WIDTH - 8)
                 }
-                rect(px, y + top, px + 1, y + SOIL_OFFSET, palette.outline)
-                if (!edge) {
-                    val snow = palette.snow > (i * 3 % 11) / 11f
-                    val highlightBottom = if (i / 2 % 3 == 2) 6 else 5
-                    rect(px, y + top + 1, px + 1, y + 8, palette.body)
-                    rect(px, y + top + 1, px + 1, y + highlightBottom,
-                        if (snow) 0xfff1f8fb.toInt() else palette.top)
-                    rect(px, y + if (clump < 5) 7 else 8, px + 1, y + 9,
-                        if (snow) 0xffb3c9d5.toInt() else palette.shadow)
+                for (line in 0..SOIL_OFFSET) {
+                    val sheetY = ICON_SIZE + season.first * STRIP_HEIGHT + line
+                    val first = sprites.pixel(column, sheetY)
+                    val second = sprites.pixel(column, sheetY + STRIP_HEIGHT)
+                    val px = x + i
+                    val py = y - 1 + line
+                    val a = if (first == 0) 0f else 1f - season.mix
+                    val b = if (second == 0) 0f else season.mix
+                    val opacity = a + b
+                    if (opacity > 0f) {
+                        val color = mix(first, second, b / opacity)
+                        val background = pixels[(py * stride + px) * scale]
+                        rect(px, py, px + 1, py + 1, mix(background, color, opacity))
+                    }
                 }
-                if (i % 6 in 1..3) rect(px, y + 9, px + 1, y + SOIL_OFFSET, 0xff8f6436.toInt())
-                rect(px, y + SOIL_OFFSET, px + 1, y + SOIL_OFFSET + 1, 0xffa16d49.toInt())
-                rect(px, y + 11, px + 1, y + 12, INK)
+                rect(x + i, y + SOIL_OFFSET, x + i + 1, y + SOIL_OFFSET + 1, SOIL)
+                rect(x + i, y + SOIL_OFFSET + 1, x + i + 1, y + SOIL_OFFSET + 2, INK)
             }
 
-            val count = minOf(palette.flowers, visible / 9)
-            val flowers = (1..count).map { it * visible / (count + 1) - 3 }
-            for (start in 5..visible - 9 step 21) {
-                if (flowers.any { kotlin.math.abs(it - start) < 7 }) continue
-                pattern(blade, x + start, y - 1) {
-                    when (it) {
-                        'x' -> palette.outline
-                        '+' -> palette.top
-                        else -> null
-                    }
-                }
-            }
-            flowers.forEachIndexed { index, start ->
-                pattern(bloom, x + start, y - 1 + index % 2) {
-                    when (it) {
-                        'x' -> palette.outline
-                        'w' -> 0xfffffcee.toInt()
-                        'g' -> 0xffffca2d.toInt()
-                        else -> null
-                    }
-                }
+            val count = minOf(season.flowers, visible / 12)
+            for (index in 1..count) {
+                val center = index * visible / (count + 1)
+                sprite(FLOWER, x + center - 3, y - 1 + (index + 1) % 2)
             }
             limit = stride
         }
