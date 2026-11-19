@@ -1,5 +1,7 @@
 <resources>
     <string name="app_name">额度草坪</string>
+    <string name="widget_compact">额度草坪 2×1</string>
+    <string name="widget_wide">额度草坪 3×1</string>
     <string name="weekly_detail">每周额度  %1$s   重置 %2$s</string>
     <string name="five_detail">5 小时额度  %1$s   重置 %2$s</string>
     <string name="sync_detail">数据来源  %1$s\n同步状态  %2$s\n最近成功同步  %3$s</string>

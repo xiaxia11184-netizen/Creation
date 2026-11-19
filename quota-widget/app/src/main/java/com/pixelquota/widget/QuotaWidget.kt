@@ -23,7 +23,7 @@ import java.util.concurrent.TimeUnit
 import kotlin.math.floor
 import kotlin.math.roundToInt
 
-class QuotaWidget : AppWidgetProvider() {
+open class QuotaWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         WidgetDisplay.refresh(context, ids, force = true)
         QuotaWork.schedule(context)
@@ -40,16 +40,23 @@ class QuotaWidget : AppWidgetProvider() {
     }
 
     override fun onDisabled(context: Context) {
-        WorkManager.getInstance(context).cancelUniqueWork(QuotaWork.PERIODIC)
+        if (WidgetDisplay.ids(context).isEmpty()) {
+            WorkManager.getInstance(context).cancelUniqueWork(QuotaWork.PERIODIC)
+        }
     }
 }
+
+class WideQuotaWidget : QuotaWidget()
 
 internal object WidgetDisplay {
     private val faces = mutableMapOf<Int, WidgetFace>()
     private var spriteAtlas: PixelArt.Sprites? = null
 
-    fun ids(context: Context): IntArray = AppWidgetManager.getInstance(context)
-        .getAppWidgetIds(ComponentName(context, QuotaWidget::class.java))
+    fun ids(context: Context): IntArray {
+        val manager = AppWidgetManager.getInstance(context)
+        return manager.getAppWidgetIds(ComponentName(context, QuotaWidget::class.java)) +
+            manager.getAppWidgetIds(ComponentName(context, WideQuotaWidget::class.java))
+    }
 
     @Synchronized fun forget(ids: IntArray) {
         ids.forEach { faces.remove(it) }
@@ -62,6 +69,7 @@ internal object WidgetDisplay {
         val face = repo.face(nowSeconds())
         for (id in ids) {
             if (!force && faces[id] == face) continue
+            val wide = manager.getAppWidgetInfo(id)?.provider?.className == WideQuotaWidget::class.java.name
             val options = manager.getAppWidgetOptions(id)
             @Suppress("DEPRECATION")
             val sizes = if (Build.VERSION.SDK_INT >= 31) {
@@ -70,22 +78,25 @@ internal object WidgetDisplay {
             } else emptyList()
 
             val views = if (Build.VERSION.SDK_INT >= 31 && sizes.isNotEmpty()) {
-                RemoteViews(sizes.associateWith { view(context, face, it.width, it.height) })
+                RemoteViews(sizes.associateWith { view(context, face, it.width, it.height, wide) })
             } else {
                 view(context, face,
-                    options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 148).toFloat(),
-                    options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 54).toFloat())
+                    options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, if (wide) 222 else 148).toFloat(),
+                    options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 54).toFloat(), wide)
             }
             manager.updateAppWidget(id, views)
             faces[id] = face
         }
     }
 
-    @Synchronized fun image(context: Context, face: WidgetFace, pixelWidth: Int, pixelHeight: Int): Bitmap {
+    @Synchronized fun image(
+        context: Context, face: WidgetFace, pixelWidth: Int, pixelHeight: Int, wide: Boolean = false
+    ): Bitmap {
         val sprites = spriteAtlas ?: loadSprites(context).also { spriteAtlas = it }
         val scale = minOf(pixelWidth / PixelArt.MIN_WIDTH, pixelHeight / PixelArt.HEIGHT)
             .coerceIn(1, 5)
-        val width = (pixelWidth / scale).coerceIn(PixelArt.MIN_WIDTH, PixelArt.MAX_WIDTH)
+        val maxWidth = if (wide) PixelArt.MAX_WIDE_WIDTH else PixelArt.MAX_WIDTH
+        val width = (pixelWidth / scale).coerceIn(PixelArt.MIN_WIDTH, maxWidth)
         val drawing = Bitmap.createBitmap(PixelArt.render(width, scale, face, sprites), width * scale,
             PixelArt.HEIGHT * scale, Bitmap.Config.ARGB_8888).apply { density = Bitmap.DENSITY_NONE }
         val fit = minOf(pixelWidth.toFloat() / drawing.width, pixelHeight.toFloat() / drawing.height)
@@ -106,9 +117,10 @@ internal object WidgetDisplay {
         return PixelArt.Sprites(pixels)
     }
 
-    private fun view(context: Context, face: WidgetFace, width: Float, height: Float): RemoteViews {
+    private fun view(context: Context, face: WidgetFace, width: Float, height: Float, wide: Boolean): RemoteViews {
         val density = context.resources.displayMetrics.density
-        val bitmap = image(context, face, floor(width * density).roundToInt(), floor(height * density).roundToInt())
+        val bitmap = image(context, face, floor(width * density).roundToInt(),
+            floor(height * density).roundToInt(), wide)
         val click = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
@@ -121,7 +133,7 @@ internal object WidgetDisplay {
         return RemoteViews(context.packageName, R.layout.quota_widget).apply {
             setImageViewBitmap(R.id.quota_art, bitmap)
             setContentDescription(R.id.quota_art,
-                "$indicator。周额度 ${face.week}，重置 ${face.weekReset}。5 小时额度 ${face.five}，重置 ${face.fiveReset}。")
+                "$indicator。5 小时额度 ${face.five}，重置 ${face.fiveReset}。周额度 ${face.week}，重置 ${face.weekReset}。")
             setOnClickPendingIntent(R.id.quota_art, click)
         }
     }

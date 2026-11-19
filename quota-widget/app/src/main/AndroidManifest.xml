@@ -9,11 +9,17 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <receiver android:name=".QuotaWidget" android:exported="false">
+        <receiver android:name=".QuotaWidget" android:exported="false" android:label="@string/widget_compact">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/quota_widget" />
+        </receiver>
+        <receiver android:name=".WideQuotaWidget" android:exported="false" android:label="@string/widget_wide">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/quota_widget_wide" />
         </receiver>
     </application>
 </manifest>

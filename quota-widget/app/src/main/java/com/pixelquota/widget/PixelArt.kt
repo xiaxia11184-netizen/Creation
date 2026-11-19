@@ -4,11 +4,12 @@ import kotlin.math.roundToInt
 
 internal object PixelArt {
     const val HEIGHT = 60
-    const val WEEK_ROW = 21
-    const val FIVE_ROW = 39
+    const val FIVE_ROW = 21
+    const val WEEK_ROW = 39
     const val SOIL_OFFSET = 10
     const val MIN_WIDTH = 108
     const val MAX_WIDTH = 186
+    const val MAX_WIDE_WIDTH = 264
     const val PAPER = 0xfffcf7ef.toInt()
     const val INK = 0xff202733.toInt()
     const val BLUE = 0xff25568b.toInt()
@@ -91,8 +92,8 @@ internal object PixelArt {
         val winter = (face.weekRemaining ?: 100) < 25 && (face.fiveRemaining ?: 100) < 25
         art.sprite(if (winter) SNOWFLAKE else SUN, 12, 3)
         art.sprite(CLOUD, 30, 6)
-        art.row(WEEK_ROW, CALENDAR, face.week, face.weekRemaining, face.weekReset)
         art.row(FIVE_ROW, CLOCK, face.five, face.fiveRemaining, face.fiveReset)
+        art.row(WEEK_ROW, CALENDAR, face.week, face.weekRemaining, face.weekReset)
         val status = when (face.indicator) {
             Indicator.NONE -> null
             Indicator.DEMO -> 0xff7595aa.toInt()
