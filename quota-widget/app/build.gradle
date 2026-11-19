@@ -11,8 +11,8 @@ android {
         applicationId 'com.pixelquota.widget'
         minSdk 26
         targetSdk 35
-        versionCode 5
-        versionName '1.4'
+        versionCode 6
+        versionName '1.5'
     }
 
     compileOptions {
@@ -21,7 +21,26 @@ android {
     }
 
     kotlinOptions { jvmTarget = '17' }
+
+    sourceSets.main.jniLibs.srcDir('phone-runtime')
+    packaging {
+        jniLibs {
+            // Install the official static executable as a file in nativeLibraryDir.
+            useLegacyPackaging = true
+            keepDebugSymbols += '**/libquota_app_server.so'
+        }
+    }
 }
+
+tasks.register('verifyPhoneRuntime') {
+    def executable = layout.projectDirectory.file('phone-runtime/arm64-v8a/libquota_app_server.so')
+    doLast {
+        if (!executable.asFile.isFile()) {
+            throw new GradleException('Run tools/fetch-phone-runtime.ps1 before building the APK.')
+        }
+    }
+}
+tasks.named('preBuild') { dependsOn('verifyPhoneRuntime') }
 
 dependencies {
     implementation 'androidx.work:work-runtime:2.10.1'

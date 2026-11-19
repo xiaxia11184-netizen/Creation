@@ -1,6 +1,6 @@
 # 额度草坪
 
-独立的 Kotlin Android 应用，提供两个动态草坪组成的 2×1 桌面小组件。项目可单独在 Android Studio 打开，应用包名为 `com.pixelquota.widget`，支持 Android 8.0 及以上。
+独立的 Kotlin Android 应用，提供两个动态草坪组成的 2×1 桌面小组件。应用包名为 `com.pixelquota.widget`，此版 APK 内置 ARM64 运行组件，面向 Android 8.0 及以上的 ARM64 设备。
 
 ## 安装与模拟模式
 
@@ -9,7 +9,17 @@
 3. 默认开启模拟模式，上行为周额度 68%，下行为 5 小时额度 42%。卡片右上角的小蓝标表示模拟，点击卡片可打开详情。
 4. 移动任意滑块，App 预览和桌面一起更新。模拟模式缺少真实重置时间，显示 `--`。
 
-## 连接 Windows 以使用真实数据
+## 在手机上直接连接 ChatGPT
+
+1. 打开「额度草坪」，关闭模拟数据模式。如果已经配置 Windows 桥接，点击「改用手机账号」。
+2. 点击「连接 ChatGPT 账号」，生成代码后点击「复制代码并打开 OpenAI 验证页」。在官方页面登录与手机 ChatGPT 一致的账号和工作区，然后粘贴代码完成授权。
+3. 返回「额度草坪」确认首次同步。添加桌面组件后，应用会在后台定期查询两项智能体额度。手机需要联网。浏览器登录只用于首次授权或重新连接。
+
+内置程序使用 OpenAI Codex App Server 的设备代码登录和额度接口。它在安卓应用私有目录维护自己的登录状态。来源为账号的 5 小时和每周智能体窗口。电脑和 ChatGPT App 的界面都可以关闭。如果后台访问失败，小组件保留上次数据。要移除手机端登录，点「断开手机账号」。
+
+[官方 App Server 登录和额度协议](https://learn.chatgpt.com/docs/app-server#auth-endpoints) · [内置程序和源代码](https://github.com/openai/codex/releases/tag/rust-v0.170.0)
+
+## Windows 桥接方式
 
 电脑需安装 Node.js 22 或以上、OpenSSL 3 和 Codex CLI。通过 Codex CLI 的官方 ChatGPT 登录流程登录。在 PowerShell 进入此目录，然后运行：
 
@@ -39,6 +49,7 @@ node .\bridge\quota-bridge.mjs --bind 192.168.1.23
 使用 JDK 17、Android SDK 36 和 Gradle Wrapper：
 
 ```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\fetch-phone-runtime.ps1
 .\gradlew.bat :app:testDebugUnitTest :app:assembleDebug
 node --test .\bridge\quota-bridge.test.mjs
 ```

@@ -141,7 +141,7 @@ internal object QuotaWork {
     fun schedule(context: Context) {
         val repo = QuotaRepository(context)
         val manager = WorkManager.getInstance(context)
-        if (WidgetDisplay.ids(context).isEmpty() || repo.demo || !repo.paired) {
+        if (WidgetDisplay.ids(context).isEmpty() || repo.demo || !repo.ready) {
             manager.cancelUniqueWork(PERIODIC)
         } else {
             manager.enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.KEEP,

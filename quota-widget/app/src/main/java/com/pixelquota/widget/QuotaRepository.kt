@@ -31,13 +31,18 @@ internal class QuotaRepository(context: Context) {
     val prefs = context.getSharedPreferences("quota", Context.MODE_PRIVATE)
     val demo get() = prefs.getBoolean("demo", true)
     val paired get() = prefs.contains("pairing")
-    val status get() = prefs.getString("status", null)
+    val phoneMode get() = prefs.getBoolean("phone_mode", !paired)
+    val phoneConnected get() = prefs.getBoolean("phone_connected", false)
+    val ready get() = if (phoneMode) phoneConnected else paired
+    val status get() = prefs.getString(if (phoneMode) "phone_status" else "status", null)
+    private val app = context.applicationContext
 
     fun snapshot(): Snapshot = synchronized(lock) {
         if (demo) {
             Snapshot(Window(prefs.getInt("week", 68)), Window(prefs.getInt("five", 42)))
         } else {
-            prefs.getString("snapshot", null)?.let { decode(JSONObject(it)) } ?: Snapshot()
+            prefs.getString(if (phoneMode) "phone_snapshot" else "snapshot", null)
+                ?.let { decode(JSONObject(it)) } ?: Snapshot()
         }
     }
 
@@ -47,6 +52,10 @@ internal class QuotaRepository(context: Context) {
         prefs.edit().putBoolean("demo", enabled).apply()
     }
 
+    fun setPhoneMode(enabled: Boolean) = synchronized(lock) {
+        prefs.edit().putBoolean("phone_mode", enabled).apply()
+    }
+
     fun setDemoValue(weekly: Boolean, value: Int) {
         prefs.edit().putInt(if (weekly) "week" else "five", value).apply()
     }
@@ -54,18 +63,23 @@ internal class QuotaRepository(context: Context) {
     fun pair(pairing: Pairing) = synchronized(lock) {
         val next = pairing.encode()
         val edit = prefs.edit().putString("pairing", next).putBoolean("demo", false)
+            .putBoolean("phone_mode", false)
         if (prefs.getString("pairing", null) != next) edit.remove("snapshot").remove("status")
         edit.apply()
     }
 
     fun sync() {
+        if (phoneMode) {
+            syncPhone()
+            return
+        }
         val initial = synchronized(lock) {
-            if (demo) return
+            if (demo || phoneMode) return
             prefs.getString("pairing", null) ?: return
         }
         val result = runCatching { fetch(Pairing.parse(initial)) }
         synchronized(lock) {
-            if (demo || initial != prefs.getString("pairing", null)) return
+            if (demo || phoneMode || initial != prefs.getString("pairing", null)) return
             val latest = result.getOrNull()
             val edit = prefs.edit()
             if (latest != null && latest.second >= (snapshot().sampledAt ?: 0)) {
@@ -73,6 +87,39 @@ internal class QuotaRepository(context: Context) {
             } else {
                 edit.putString("status", "failed")
             }
+            edit.apply()
+        }
+    }
+
+    fun loginPhone(showCode: (String) -> Unit) = synchronized(phoneLock) {
+        PhoneQuotaClient(app).use {
+            it.initialize()
+            it.login(showCode)
+        }
+        prefs.edit().putBoolean("phone_connected", true).remove("phone_snapshot")
+            .remove("phone_status").apply()
+    }
+
+    fun logoutPhone() = synchronized(phoneLock) {
+        PhoneQuotaClient(app).use {
+            it.initialize()
+            it.logout()
+        }
+        prefs.edit().remove("phone_connected").remove("phone_snapshot").remove("phone_status").apply()
+    }
+
+    private fun syncPhone() = synchronized(phoneLock) phone@{
+        if (demo || !phoneMode || !phoneConnected) return@phone
+        val data = runCatching {
+            PhoneQuotaClient(app).use {
+                it.initialize()
+                it.snapshot().also(::decode).toString()
+            }
+        }.getOrNull()
+        synchronized(lock) {
+            if (demo || !phoneMode) return@synchronized
+            val edit = prefs.edit().putString("phone_status", if (data == null) "failed" else "ok")
+            if (data != null) edit.putString("phone_snapshot", data)
             edit.apply()
         }
     }
@@ -141,5 +188,6 @@ internal class QuotaRepository(context: Context) {
 
     companion object {
         private val lock = Any()
+        private val phoneLock = Any()
     }
 }
