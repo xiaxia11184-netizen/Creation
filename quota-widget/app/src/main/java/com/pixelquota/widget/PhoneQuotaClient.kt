@@ -6,6 +6,7 @@ import android.util.Base64
 import org.json.JSONObject
 import java.io.Closeable
 import java.io.File
+import java.io.IOException
 import java.security.KeyStore
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
@@ -53,6 +54,9 @@ internal class PhoneQuotaClient(context: Context) : Closeable {
                         }
                     }
                 }
+            } catch (_: IOException) {
+                // Android can interrupt a pipe read when another thread closes the process.
+                // Wake the pending RPC without crashing the app.
             } finally {
                 messages.offer(endOfStream)
             }
