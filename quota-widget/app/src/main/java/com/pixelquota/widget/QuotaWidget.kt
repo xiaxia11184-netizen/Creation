@@ -12,9 +12,11 @@ import android.os.Bundle
 import android.os.Build
 import android.util.SizeF
 import android.widget.RemoteViews
+import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.Worker
@@ -141,30 +143,32 @@ internal object WidgetDisplay {
 
 class QuotaWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
     override fun doWork(): Result {
-        QuotaRepository(applicationContext).sync()
+        val synced = QuotaRepository(applicationContext).sync()
         WidgetDisplay.refresh(applicationContext)
-        return Result.success()
+        return if (!synced && runAttemptCount < 2) Result.retry() else Result.success()
     }
 }
 
 internal object QuotaWork {
     const val PERIODIC = "quota-periodic"
+    private const val ONCE = "quota-once"
+    private val connected = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
 
-    fun schedule(context: Context) {
+    fun schedule(context: Context, refreshNow: Boolean = true) {
         val repo = QuotaRepository(context)
         val manager = WorkManager.getInstance(context)
         if (WidgetDisplay.ids(context).isEmpty() || repo.demo || !repo.ready) {
             manager.cancelUniqueWork(PERIODIC)
         } else {
-            manager.enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.KEEP,
+            manager.enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.UPDATE,
                 PeriodicWorkRequestBuilder<QuotaWorker>(15, TimeUnit.MINUTES)
-                    .setInitialDelay(15, TimeUnit.MINUTES).build())
-            syncNow(context)
+                    .setInitialDelay(15, TimeUnit.MINUTES).setConstraints(connected).build())
+            if (refreshNow) syncNow(context)
         }
     }
 
     fun syncNow(context: Context) {
-        WorkManager.getInstance(context).enqueueUniqueWork("quota-once", ExistingWorkPolicy.REPLACE,
-            OneTimeWorkRequestBuilder<QuotaWorker>().build())
+        WorkManager.getInstance(context).enqueueUniqueWork(ONCE, ExistingWorkPolicy.KEEP,
+            OneTimeWorkRequestBuilder<QuotaWorker>().setConstraints(connected).build())
     }
 }

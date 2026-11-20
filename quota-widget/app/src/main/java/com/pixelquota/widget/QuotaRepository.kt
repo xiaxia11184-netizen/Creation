@@ -29,7 +29,7 @@ internal fun nowSeconds() = System.currentTimeMillis() / 1000
 
 internal class QuotaRepository(context: Context) {
     val prefs = context.getSharedPreferences("quota", Context.MODE_PRIVATE)
-    val demo get() = prefs.getBoolean("demo", true)
+    val demo get() = prefs.getBoolean("demo_selected", false)
     val paired get() = prefs.contains("pairing")
     val phoneMode get() = prefs.getBoolean("phone_mode", !paired)
     val phoneConnected get() = prefs.getBoolean("phone_connected", false)
@@ -49,7 +49,7 @@ internal class QuotaRepository(context: Context) {
     fun face(now: Long) = synchronized(lock) { snapshot().face(now, demo) }
 
     fun setDemo(enabled: Boolean) = synchronized(lock) {
-        prefs.edit().putBoolean("demo", enabled).apply()
+        prefs.edit().putBoolean("demo_selected", enabled).apply()
     }
 
     fun setPhoneMode(enabled: Boolean) = synchronized(lock) {
@@ -62,24 +62,21 @@ internal class QuotaRepository(context: Context) {
 
     fun pair(pairing: Pairing) = synchronized(lock) {
         val next = pairing.encode()
-        val edit = prefs.edit().putString("pairing", next).putBoolean("demo", false)
+        val edit = prefs.edit().putString("pairing", next).putBoolean("demo_selected", false)
             .putBoolean("phone_mode", false)
         if (prefs.getString("pairing", null) != next) edit.remove("snapshot").remove("status")
         edit.apply()
     }
 
-    fun sync() {
-        if (phoneMode) {
-            syncPhone()
-            return
-        }
+    fun sync(): Boolean {
+        if (phoneMode) return syncPhone()
         val initial = synchronized(lock) {
-            if (demo || phoneMode) return
-            prefs.getString("pairing", null) ?: return
+            if (demo || phoneMode) return true
+            prefs.getString("pairing", null) ?: return true
         }
         val result = runCatching { fetch(Pairing.parse(initial)) }
         synchronized(lock) {
-            if (demo || phoneMode || initial != prefs.getString("pairing", null)) return
+            if (demo || phoneMode || initial != prefs.getString("pairing", null)) return true
             val latest = result.getOrNull()
             val edit = prefs.edit()
             if (latest != null && latest.second >= (snapshot().sampledAt ?: 0)) {
@@ -88,6 +85,7 @@ internal class QuotaRepository(context: Context) {
                 edit.putString("status", "failed")
             }
             edit.apply()
+            return latest != null
         }
     }
 
@@ -108,8 +106,8 @@ internal class QuotaRepository(context: Context) {
         prefs.edit().remove("phone_connected").remove("phone_snapshot").remove("phone_status").apply()
     }
 
-    private fun syncPhone() = synchronized(phoneLock) phone@{
-        if (demo || !phoneMode || !phoneConnected) return@phone
+    private fun syncPhone(): Boolean = synchronized(phoneLock) {
+        if (demo || !phoneMode || !phoneConnected) return true
         val data = runCatching {
             PhoneQuotaClient(app).use {
                 it.initialize()
@@ -117,11 +115,12 @@ internal class QuotaRepository(context: Context) {
             }
         }.getOrNull()
         synchronized(lock) {
-            if (demo || !phoneMode) return@synchronized
+            if (demo || !phoneMode) return true
             val edit = prefs.edit().putString("phone_status", if (data == null) "failed" else "ok")
             if (data != null) edit.putString("phone_snapshot", data)
             edit.apply()
         }
+        data != null
     }
 
     private fun fetch(pairing: Pairing): Pair<String, Long> {

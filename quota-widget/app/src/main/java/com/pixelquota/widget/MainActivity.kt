@@ -162,6 +162,8 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
     override fun onStart() {
         super.onStart()
         repo.prefs.registerOnSharedPreferenceChangeListener(this)
+        val lastSync = repo.snapshot().sampledAt
+        QuotaWork.schedule(this, refreshNow = lastSync == null || nowSeconds() - lastSync >= 15 * 60)
         show()
     }
 
@@ -191,7 +193,7 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
         }
         val status = when {
             repo.demo -> "随滑块即时更新"
-            !repo.ready -> if (repo.phoneMode) "等待连接账号" else "等待配对"
+            !repo.ready -> if (repo.phoneMode) "请连接 ChatGPT 账号，开启后台同步" else "等待配对"
             repo.status == "failed" -> if (snapshot.sampledAt != null) "同步失败，显示上次数据" else "同步失败"
             snapshot.sampledAt == null -> "等待首次同步"
             face.indicator == Indicator.STALE -> "数据可能过期"
