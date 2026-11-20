@@ -494,6 +494,12 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
         TextView appliedSpeed = controls.findViewById(R.id.route_speed_applied);
         Button applySpeed = controls.findViewById(R.id.route_speed_apply);
         RouteSpeedControls speedControls = new RouteSpeedControls(controls, readRouteSpeed());
+        android.widget.CheckBox variedPace = controls.findViewById(R.id.route_varied_pace);
+        variedPace.setChecked(sharedPreferences.getBoolean(RouteSpeed.VARIED_PACE_KEY, false));
+        controls.findViewById(R.id.route_campus_preset).setOnClickListener(v -> {
+            speedControls.useCampusRunPace();
+            variedPace.setChecked(true);
+        });
         Button start = controls.findViewById(R.id.route_start);
         Button pauseResume = controls.findViewById(R.id.route_pause_resume);
         Button stop = controls.findViewById(R.id.route_stop);
@@ -543,6 +549,7 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
         applySpeed.setOnClickListener(v -> applyRouteSpeed(speedControls, controls));
         start.setOnClickListener(v -> {
             if (!applyRouteSpeed(speedControls, controls)) return;
+            sharedPreferences.edit().putBoolean(RouteSpeed.VARIED_PACE_KEY, variedPace.isChecked()).apply();
             if (routeSource.getSelectedItemPosition() < choices.size()) {
                 beginPlayback(choices.get(routeSource.getSelectedItemPosition()), readRouteSpeed().metersPerSecond);
             } else {

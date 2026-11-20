@@ -65,6 +65,13 @@ final class RouteSpeedControls {
         firstLabel.setText(labels[index(currentMode)]);
     }
 
+    void useCampusRunPace() {
+        RouteSpeed.Setting preset = RouteSpeed.of(RouteSpeed.Mode.PACE, "6", "0");
+        lastValidSpeed = preset.metersPerSecond;
+        fill(preset);
+        mode.setSelection(index(preset.mode));
+    }
+
     private static int index(RouteSpeed.Mode mode) {
         for (int i = 0; i < MODES.length; i++) if (MODES[i] == mode) return i;
         return 1;

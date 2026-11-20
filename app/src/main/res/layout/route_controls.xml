@@ -24,6 +24,20 @@
         android:layout_height="48dp"
         android:contentDescription="选择播放路线" />
 
+    <Button
+        android:id="@+id/route_campus_preset"
+        style="@style/UiAction"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:text="校园跑配置 · 6 分钟/公里" />
+
+    <CheckBox
+        android:id="@+id/route_varied_pace"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="48dp"
+        android:text="模拟跑步节奏（开始路线时生效）" />
+
     <Spinner
         android:id="@+id/route_speed_mode"
         android:layout_width="match_parent"

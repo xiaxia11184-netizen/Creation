@@ -10,6 +10,34 @@ import static org.junit.Assert.*;
 public class RoutePlayerTest {
     private final RoutePoint origin = new RoutePoint(30, 120, 50);
 
+    @Test public void variedPaceStartsSlowPreservesRhythmOnPauseAndFinishesAtEndpoint() {
+        RoutePoint end = origin.destination(90, 100);
+        RoutePlayer player = new RoutePlayer();
+        player.start(Arrays.asList(origin, end), 2.5, true);
+        double startingSpeed = player.snapshot().speedMetersPerSecond;
+        player.advance(4);
+        RoutePlayer.Snapshot cruising = player.snapshot();
+        assertTrue(cruising.speedMetersPerSecond > startingSpeed);
+        player.advance(3);
+        RoutePlayer.Snapshot beforePause = player.snapshot();
+        assertTrue(Math.abs(beforePause.speedMetersPerSecond - cruising.speedMetersPerSecond) > 0.01);
+        player.pause();
+        player.advance(30);
+        assertEquals(beforePause.traveledMeters, player.snapshot().traveledMeters, 0);
+        assertEquals(0, player.snapshot().speedMetersPerSecond, 0);
+        player.resume();
+        assertEquals(beforePause.speedMetersPerSecond, player.snapshot().speedMetersPerSecond, 0);
+        for (int i = 0; i < 1000 && player.snapshot().traveledMeters < 98; i++) {
+            player.advance(0.1);
+        }
+        assertEquals(RoutePlayer.State.RUNNING, player.snapshot().state);
+        assertTrue(player.snapshot().speedMetersPerSecond < cruising.speedMetersPerSecond);
+        player.advance(10);
+        assertEquals(RoutePlayer.State.COMPLETED, player.snapshot().state);
+        assertEquals(0, end.distanceTo(player.snapshot().position), 0);
+        assertEquals(0, player.snapshot().speedMetersPerSecond, 0);
+    }
+
     @Test public void mapSegmentMatchesInterpolatedPositionAfterTurningAndCompletion() {
         RoutePlayer player = new RoutePlayer();
         RoutePoint corner = origin.destination(90, 10);

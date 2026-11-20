@@ -510,7 +510,8 @@ public class ServiceGo extends Service {
 
         private void startRouteInternal(List<RoutePoint> points, double metersPerSecond, int lapSegments) {
             RouteSpeed.validate(metersPerSecond);
-            mRoutePlayer.start(points, metersPerSecond);
+            mRoutePlayer.start(points, metersPerSecond,
+                    mRoutePreferences.getBoolean(RouteSpeed.VARIED_PACE_KEY, false));
             mDisplayRoute = java.util.Collections.unmodifiableList(new java.util.ArrayList<>(points));
             mLapSegments = lapSegments > 0 && (points.size() - 1) % lapSegments == 0 ? lapSegments : points.size() - 1;
             if (Double.compare(metersPerSecond, mRouteSpeedSetting.metersPerSecond) != 0) {

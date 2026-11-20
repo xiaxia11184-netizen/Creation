@@ -14,6 +14,7 @@ public final class RouteSpeed {
     public static final String SECOND_KEY = "route_speed_input_second";
 
     // Order matches the input-mode choices in the control panel.
+    public static final String VARIED_PACE_KEY = "route_varied_pace";
     public enum Mode { DISTANCE_TIME, PACE, METERS_PER_SECOND, KILOMETERS_PER_HOUR }
 
     public static final class Setting {

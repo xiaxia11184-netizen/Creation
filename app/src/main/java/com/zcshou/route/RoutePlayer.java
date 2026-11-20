@@ -32,6 +32,9 @@ public final class RoutePlayer {
     private State state = State.IDLE;
     private RoutePoint position;
     private double speed;
+    private double currentSpeed;
+    private boolean variedPace;
+    private double activeSeconds;
     private double bearing;
     private double traveled;
     private double total;
@@ -40,6 +43,10 @@ public final class RoutePlayer {
 
     /** Starts at the first point; callers decide how to join the current position to a route. */
     public void start(List<RoutePoint> route, double metersPerSecond) {
+        start(route, metersPerSecond, false);
+    }
+
+    public void start(List<RoutePoint> route, double metersPerSecond, boolean variedPace) {
         if (route == null || route.size() < 2 || !Double.isFinite(metersPerSecond)
                 || metersPerSecond <= 0) {
             throw new IllegalArgumentException("A route needs at least two points and a positive speed");
@@ -55,6 +62,9 @@ public final class RoutePlayer {
         points = copy;
         total = distance;
         speed = metersPerSecond;
+        this.variedPace = variedPace;
+        activeSeconds = 0;
+        currentSpeed = paceAt(0);
         traveled = 0;
         segment = 0;
         segmentTraveled = 0;
@@ -68,7 +78,37 @@ public final class RoutePlayer {
             throw new IllegalArgumentException("Elapsed time must be finite and non-negative");
         }
         if (state != State.RUNNING) return;
-        double remaining = Math.min(total - traveled, elapsedSeconds * speed);
+        if (!variedPace) {
+            advanceDistance(elapsedSeconds * speed);
+            return;
+        }
+        int steps = (int) Math.max(1, Math.min(256, Math.ceil(elapsedSeconds / 0.1)));
+        double step = elapsedSeconds / steps;
+        for (int i = 0; i < steps && state == State.RUNNING; i++) {
+            advanceDistance(step * paceAt(activeSeconds + step / 2));
+            activeSeconds += step;
+        }
+        currentSpeed = paceAt(activeSeconds);
+    }
+
+    private double paceAt(double seconds) {
+        if (!variedPace) return speed;
+        double start = smoothStep(seconds / 4);
+        double finish = smoothStep((total - traveled) / (speed * 5));
+        // Gentle variation over several seconds, with a small stride rhythm underneath.
+        double rhythm = 1 + 0.06 * Math.sin(2 * Math.PI * seconds / 17)
+                + 0.025 * Math.sin(2 * Math.PI * seconds / 7)
+                + 0.015 * Math.sin(2 * Math.PI * seconds * 2.7);
+        return speed * (0.45 + 0.55 * start) * (0.55 + 0.45 * finish) * rhythm;
+    }
+
+    private static double smoothStep(double value) {
+        double x = Math.max(0, Math.min(1, value));
+        return x * x * (3 - 2 * x);
+    }
+
+    private void advanceDistance(double distance) {
+        double remaining = Math.min(total - traveled, distance);
         while (segment < points.size() - 1) {
             RoutePoint from = points.get(segment);
             RoutePoint to = points.get(segment + 1);
@@ -99,6 +139,7 @@ public final class RoutePlayer {
             throw new IllegalArgumentException("Speed must be finite and positive");
         }
         speed = metersPerSecond;
+        currentSpeed = paceAt(activeSeconds);
     }
 
     public void pause() {
@@ -118,7 +159,7 @@ public final class RoutePlayer {
     }
 
     public Snapshot snapshot() {
-        return new Snapshot(state, position, state == State.RUNNING ? speed : 0,
+        return new Snapshot(state, position, state == State.RUNNING ? currentSpeed : 0,
                 bearing, traveled, total, segment);
     }
 }
