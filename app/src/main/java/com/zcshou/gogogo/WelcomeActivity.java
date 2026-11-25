@@ -60,6 +60,13 @@ public class WelcomeActivity extends AppCompatActivity {
         animationComplete = hello.progress() >= 1;
         permissionAsked = state != null && state.getBoolean("permission_asked");
         hello.setFinished(() -> { animationComplete = true; maybeEnter(); });
+        hello.setOnClickListener(v -> {
+            if (animationComplete) return;
+            hello.pause();
+            hello.restore(1);
+            animationComplete = true;
+            maybeEnter();
+        });
         findViewById(R.id.welcome_status).setOnClickListener(v -> {
             permissionAsked = false;
             maybeEnter();

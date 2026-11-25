@@ -1,0 +1,22 @@
+<PreferenceScreen xmlns:app="http://schemas.android.com/apk/res-auto"
+    app:iconSpaceReserved="false">
+    <PreferenceCategory app:title="定位" app:iconSpaceReserved="false">
+        <Preference app:key="setting_developer_options" app:title="设置模拟定位权限"
+            app:summary="打开系统开发者选项，选择本应用作为模拟位置应用"
+            app:iconSpaceReserved="false"/>
+        <SwitchPreferenceCompat app:key="setting_floating_controls"
+            app:title="@string/setting_floating_controls"
+            app:summary="@string/setting_floating_controls_summary"
+            app:defaultValue="false" app:iconSpaceReserved="false"/>
+    </PreferenceCategory>
+    <PreferenceCategory app:title="个性化" app:iconSpaceReserved="false">
+        <Preference app:key="setting_primary_color" app:title="更改主色调"
+            app:iconSpaceReserved="false"/>
+        <Preference app:key="setting_custom_desktop_icon" app:title="自定义桌面图标"
+            app:iconSpaceReserved="false"/>
+    </PreferenceCategory>
+    <PreferenceCategory app:title="关于" app:iconSpaceReserved="false">
+        <Preference app:key="setting_version" app:title="@string/setting_version"
+            app:iconSpaceReserved="false"/>
+    </PreferenceCategory>
+</PreferenceScreen>

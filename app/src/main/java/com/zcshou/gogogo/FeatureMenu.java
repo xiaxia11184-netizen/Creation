@@ -8,7 +8,7 @@ import java.util.function.Consumer;
 
 /** A single expandable feature area, with groups and their actions beneath it. */
 final class FeatureMenu extends LinearLayout {
-    enum Action { MAP_PICK, COORDINATES, MOCK_TOGGLE, REAL_LOCATION, HISTORY, JOYSTICK, MOVE_CONTROLS, MOVE_STOP,
+    enum Action { MAP_PICK, COORDINATES, MOCK_TOGGLE, HISTORY, JOYSTICK, MOVE_CONTROLS, MOVE_STOP,
         ROUTE_POINTS, ROUTE_FREEHAND, ROUTE_TRACK, CUSTOM_ICON, PRIMARY_COLOR, ROUTE_HISTORY }
     FeatureMenu(Context context, Consumer<Action> action) {
         super(context);
@@ -18,7 +18,6 @@ final class FeatureMenu extends LinearLayout {
         item(mock, "地图选点", Action.MAP_PICK, action);
         item(mock, "输入经纬度", Action.COORDINATES, action);
         item(mock, "启动／停止定位", Action.MOCK_TOGGLE, action);
-        item(mock, "一键回到真实位置", Action.REAL_LOCATION, action);
         item(mock, "位置历史", Action.HISTORY, action);
         LinearLayout movement = group(features, "自动移动", 1, false);
         item(movement, "路线播放与速度设置", Action.MOVE_CONTROLS, action);

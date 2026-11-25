@@ -39,7 +39,6 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.RadioButton;
-import android.widget.RadioGroup;
 import android.widget.SimpleAdapter;
 import android.widget.TextView;
 import android.widget.ArrayAdapter;
@@ -169,6 +168,8 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
     private RoutePlan mPendingRoutePlan;
     private RoutePlan mHistorySelection;
     private static final int ROUTE_HISTORY_REQUEST = 703;
+    private static final int CAMPUS_DRAW_REQUEST = 704;
+    private static final double CAMPUS_SPEED_MPS = 6;
     private RouteMapOverlay mRouteOverlay;
     private final Handler mRouteMapHandler = new Handler(Looper.getMainLooper());
     private final Runnable mRouteMapTick = new Runnable() {
@@ -657,7 +658,6 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
         boolean visible = isMockServStart && !points.isEmpty();
         dock.setVisibility(View.VISIBLE);
         ((Button) findViewById(R.id.dock_location)).setText(isMockServStart ? (mMarkLatLngMap == null ? "选新位置" : "传送到选点") : "开始定位");
-        ((Button) findViewById(R.id.route_dock_settings)).setText(visible ? "路线/速度" : "自动移动");
         findViewById(R.id.route_dock_stop).setEnabled(isMockServStart);
         ((Button) findViewById(R.id.route_dock_stop)).setText("停止定位");
         findViewById(R.id.route_dock_pause).setVisibility(View.GONE);
@@ -712,6 +712,13 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
 
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == CAMPUS_DRAW_REQUEST) {
+            if (resultCode == RESULT_OK) {
+                RoutePlan route = CustomRouteStore.load(this);
+                if (route != null) confirmCampusRoute(route);
+            }
+            return;
+        }
         if (requestCode == ROUTE_HISTORY_REQUEST && resultCode == RESULT_OK && data != null) {
             try {
                 mHistorySelection = RoutePlan.decode(data.getStringExtra(RouteHistoryActivity.EXTRA_ROUTE));
@@ -730,6 +737,45 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
 
     private void showRouteHistory() {
         startActivityForResult(new Intent(this, RouteHistoryActivity.class), ROUTE_HISTORY_REQUEST);
+    }
+
+    private void showCampusRoutes() {
+        if (mServiceBinder != null) {
+            RoutePlayer.State state = mServiceBinder.getRouteSnapshot().state;
+            if (state == RoutePlayer.State.RUNNING || state == RoutePlayer.State.PAUSED) {
+                GoUtils.DisplayToast(this, "请先停止当前路线");
+                return;
+            }
+        }
+        List<RoutePlan> history = RouteHistoryStore.load(this);
+        List<String> options = new ArrayList<>();
+        options.add("＋ 画一条新路线");
+        for (RoutePlan route : history) options.add(campusRouteLabel(route));
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+                .setTitle("校园跑 · 选择路线")
+                .setItems(options.toArray(new String[0]), (dialog, index) -> {
+                    if (index == 0) openRouteEditor(FeatureMenu.Action.ROUTE_FREEHAND, CAMPUS_DRAW_REQUEST);
+                    else confirmCampusRoute(history.get(index - 1));
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    private String campusRouteLabel(RoutePlan route) {
+        return String.format(java.util.Locale.CHINA, "%s · %.0f 米 × %d 圈",
+                route.name, route.lengthMeters, route.laps);
+    }
+
+    private void confirmCampusRoute(RoutePlan route) {
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+                .setTitle("确认校园跑路线")
+                .setMessage(campusRouteLabel(route) + "\n速度：6 米／秒")
+                .setNegativeButton("取消", null)
+                .setPositiveButton("开始跑", (dialog, which) -> {
+                    sharedPreferences.edit().putBoolean(RouteSpeed.VARIED_PACE_KEY, false).apply();
+                    beginPlayback(route, CAMPUS_SPEED_MPS);
+                })
+                .show();
     }
 
     @Override
@@ -780,7 +826,6 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
         switch (action) {
             case MAP_PICK: GoUtils.DisplayToast(this, "在地图上点击位置，再启动虚拟定位。"); break;
             case COORDINATES: showCoordinateInput(); break;
-            case REAL_LOCATION: returnToRealLocation(); break;
             case MOCK_TOGGLE:
                 if (isMockServStart) {
                     if (mRouteDialog != null) mRouteDialog.dismiss();
@@ -799,17 +844,20 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
             case ROUTE_POINTS:
             case ROUTE_FREEHAND:
             case ROUTE_TRACK:
-                LatLng center = mBaiduMap.getMapStatus().target;
-                Intent editor = new Intent();
-                editor.setClassName(this, action == FeatureMenu.Action.ROUTE_TRACK
-                        ? "com.zcshou.gogogo.TrackRecognitionActivity" : RouteEditorActivity.class.getName());
-                editor.putExtra(RouteEditorActivity.EXTRA_LATITUDE, center.latitude);
-                editor.putExtra(RouteEditorActivity.EXTRA_LONGITUDE, center.longitude);
-                editor.putExtra(RouteEditorActivity.EXTRA_SOURCE,
-                        action == FeatureMenu.Action.ROUTE_FREEHAND ? "FREEHAND" : "POINTS");
-                startActivityForResult(editor, action == FeatureMenu.Action.ROUTE_TRACK ? TRACK_ROUTE_REQUEST : EDIT_ROUTE_REQUEST);
+                openRouteEditor(action, action == FeatureMenu.Action.ROUTE_TRACK ? TRACK_ROUTE_REQUEST : EDIT_ROUTE_REQUEST);
                 break;
         }
+    }
+
+    private void openRouteEditor(FeatureMenu.Action action, int requestCode) {
+        LatLng center = mBaiduMap.getMapStatus().target;
+        Intent editor = new Intent(this, action == FeatureMenu.Action.ROUTE_TRACK
+                ? TrackRecognitionActivity.class : RouteEditorActivity.class);
+        editor.putExtra(RouteEditorActivity.EXTRA_LATITUDE, center.latitude);
+        editor.putExtra(RouteEditorActivity.EXTRA_LONGITUDE, center.longitude);
+        editor.putExtra(RouteEditorActivity.EXTRA_SOURCE,
+                action == FeatureMenu.Action.ROUTE_FREEHAND ? "FREEHAND" : "POINTS");
+        startActivityForResult(editor, requestCode);
     }
 
     private void returnToRealLocation() {
@@ -864,21 +912,7 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
             if (isMockServStart && mMarkLatLngMap == null) GoUtils.DisplayToast(this, "在地图点击新位置，再点击传送");
             else doGoLocation(mButtonStart);
         });
-        View.OnTouchListener expandGesture = new View.OnTouchListener() {
-            private float downY;
-            @Override public boolean onTouch(View view, android.view.MotionEvent event) {
-                if (event.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) { downY = event.getY(); return true; }
-                if (event.getActionMasked() == android.view.MotionEvent.ACTION_UP) {
-                    if (downY - event.getY() > 32 * getResources().getDisplayMetrics().density) showRouteControls();
-                    else view.performClick();
-                    return true;
-                }
-                return true;
-            }
-        };
-        findViewById(R.id.route_dock_handle).setOnClickListener(v -> showRouteControls());
-        findViewById(R.id.route_dock_handle).setOnTouchListener(expandGesture);
-        findViewById(R.id.route_dock_settings).setOnClickListener(v -> showRouteControls());
+        findViewById(R.id.route_dock_settings).setOnClickListener(v -> showCampusRoutes());
         findViewById(R.id.route_dock_pause).setOnClickListener(v -> {
             if (mServiceBinder == null) return;
             if (mServiceBinder.getRouteSnapshot().state == RoutePlayer.State.PAUSED) mServiceBinder.resumeRoute();
@@ -1105,24 +1139,13 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
 
     private void initMapButton() {
         positionControls = new MapPositionControls(this, mBaiduMap, findViewById(R.id.map_position_controls));
-        RadioGroup mGroupMapType = this.findViewById(R.id.RadioGroupMapType);
-        mGroupMapType.setOnCheckedChangeListener((group, checkedId) -> {
-            if (checkedId == R.id.mapNormal) {
-                mBaiduMap.setMapType(BaiduMap.MAP_TYPE_NORMAL);
-            }
-
-            if (checkedId == R.id.mapSatellite) {
-                mBaiduMap.setMapType(BaiduMap.MAP_TYPE_SATELLITE);
-            }
+        Button mapType = findViewById(R.id.map_type_toggle);
+        mapType.setOnClickListener(v -> {
+            boolean satellite = mBaiduMap.getMapType() != BaiduMap.MAP_TYPE_SATELLITE;
+            mBaiduMap.setMapType(satellite ? BaiduMap.MAP_TYPE_SATELLITE : BaiduMap.MAP_TYPE_NORMAL);
+            mapType.setText(satellite ? "地图" : "卫星");
+            mapType.setContentDescription(satellite ? "切换到普通地图" : "切换到卫星地图");
         });
-
-
-        ImageButton zoomInBtn = this.findViewById(R.id.zoom_in);
-        zoomInBtn.setOnClickListener(v -> mBaiduMap.animateMapStatus(MapStatusUpdateFactory.zoomIn()));
-
-        ImageButton zoomOutBtn = this.findViewById(R.id.zoom_out);
-        zoomOutBtn.setOnClickListener(v -> mBaiduMap.animateMapStatus(MapStatusUpdateFactory.zoomOut()));
-
     }
 
     private void showCoordinateInput() {
