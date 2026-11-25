@@ -26,6 +26,10 @@ public class FragmentSettings extends PreferenceFragmentCompat {
     @Override
     public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
         setPreferencesFromResource(R.xml.preferences_user, rootKey);
+        findPreference("setting_beginner_guide").setOnPreferenceClickListener(preference -> {
+            startActivity(new Intent(requireContext(), BeginnerGuideActivity.class));
+            return true;
+        });
         findPreference("setting_permission_setup").setOnPreferenceClickListener(preference -> {
             startActivity(new Intent(requireContext(), PermissionSetupActivity.class));
             return true;

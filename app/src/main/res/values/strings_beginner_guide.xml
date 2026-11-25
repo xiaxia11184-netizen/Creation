@@ -1,0 +1,16 @@
+<resources>
+    <string name="beginner_guide_title">新手教程</string>
+    <string name="beginner_guide_summary">重看地图、授权和路线回放的入门步骤</string>
+    <string name="beginner_guide_progress">第 %1$d 步，共 %2$d 步</string>
+    <string name="beginner_guide_map">认识地图</string>
+    <string name="beginner_guide_map_detail">用顶部搜索栏找地点，或直接在地图上点选位置。\n\n蓝色圆点标记真实位置，紫色菱形标记虚拟位置。点右下角的「真实」或「虚拟」，地图会移到对应位置。\n\n左上角打开功能菜单，可以找到虚拟定位、自动移动和自定义路线。</string>
+    <string name="beginner_guide_permissions">准备定位权限</string>
+    <string name="beginner_guide_permissions_detail">打开「一键授权」，按清单检查应用定位权限和手机定位开关，再按本机教程选择模拟定位应用。\n\n悬浮快捷按钮可按需开启。配置完成后返回这里继续。</string>
+    <string name="beginner_guide_route">回放一条路线</string>
+    <string name="beginner_guide_route_detail">在左上角功能菜单打开「自动移动」，选一条已有路线。也可以先进入「自定义路线」，用取点或手绘创建路线。\n\n开始后，橙色是已走路线，黑色是待走路线。底部可以暂停、继续或停止。点左下角的回转箭头可以结束模拟并回到真实位置。</string>
+    <string name="beginner_guide_open_permissions">打开一键授权</string>
+    <string name="beginner_guide_next">下一步</string>
+    <string name="beginner_guide_back">上一步</string>
+    <string name="beginner_guide_skip">跳过教程</string>
+    <string name="beginner_guide_done">完成教程</string>
+</resources>

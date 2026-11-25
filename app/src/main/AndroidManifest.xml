@@ -110,6 +110,8 @@
         <activity android:name=".IconCustomizationActivity" android:exported="false" />
         <activity android:name=".ThemeColorActivity" android:exported="false" />
         <activity android:name=".PermissionSetupActivity" android:exported="false" />
+        <activity android:name=".BeginnerGuideActivity"
+            android:label="@string/beginner_guide_title" android:exported="false" />
         <activity android:name=".RouteHistoryActivity" android:exported="false" />
 
         <activity

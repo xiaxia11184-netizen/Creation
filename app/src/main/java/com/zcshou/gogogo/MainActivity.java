@@ -310,6 +310,15 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
     }
 
     @Override
+    protected void onPostResume() {
+        super.onPostResume();
+        if (!sharedPreferences.getBoolean(BeginnerGuideActivity.SHOWN_KEY, false)) {
+            startActivity(new Intent(this, BeginnerGuideActivity.class));
+            sharedPreferences.edit().putBoolean(BeginnerGuideActivity.SHOWN_KEY, true).apply();
+        }
+    }
+
+    @Override
     protected void onStop() {
         XLog.i("MainActivity: onStop");
         //取消注册传感器监听

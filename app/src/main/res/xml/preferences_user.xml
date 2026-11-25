@@ -15,6 +15,10 @@
         <Preference app:key="setting_custom_desktop_icon" app:title="自定义桌面图标"
             app:iconSpaceReserved="false"/>
     </PreferenceCategory>
+    <PreferenceCategory app:title="帮助" app:iconSpaceReserved="false">
+        <Preference app:key="setting_beginner_guide" app:title="@string/beginner_guide_title"
+            app:summary="@string/beginner_guide_summary" app:iconSpaceReserved="false"/>
+    </PreferenceCategory>
     <PreferenceCategory app:title="关于" app:iconSpaceReserved="false">
         <Preference app:key="setting_version" app:title="@string/setting_version"
             app:iconSpaceReserved="false"/>
