@@ -25,6 +25,33 @@
             android:textSize="18sp"
             android:accessibilityLiveRegion="polite" />
 
+        <CheckBox
+            android:id="@+id/permission_setup_select_location"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:checked="true"
+            android:minHeight="48dp"
+            android:text="申请应用定位权限"
+            android:textSize="16sp" />
+
+        <CheckBox
+            android:id="@+id/permission_setup_select_overlay"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:text="开启悬浮快捷按钮（可选）"
+            android:textSize="16sp" />
+
+        <Button
+            android:id="@+id/permission_setup_apply"
+            style="@style/UiAction"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="一键处理所选项目"
+            android:textSize="16sp" />
+
         <TextView
             android:id="@+id/permission_setup_instruction"
             android:layout_width="match_parent"
@@ -42,5 +69,13 @@
             android:layout_marginTop="18dp"
             android:minHeight="56dp"
             android:textSize="18sp" />
+
+        <Button
+            android:id="@+id/permission_setup_tutorial"
+            style="@style/Widget.MaterialComponents.Button.TextButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:text="查看本机开发者选项教程" />
     </LinearLayout>
 </ScrollView>
