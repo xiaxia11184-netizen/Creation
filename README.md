@@ -1,5 +1,11 @@
 # 身随意动
 
+## [⬇ 下载 Android 安装包（APK）](https://github.com/xiaxia11184-netizen/Creation/releases/latest/download/Creation-dev-arm64.apk)
+
+适用于 Android 8.1 及以上的 ARM64 手机。下载需要登录有此私有仓库访问权限的 GitHub 账号。[查看版本与下载列表](https://github.com/xiaxia11184-netizen/Creation/releases/latest)
+
+下载包可以安装，未配置百度地图密钥。需要使用百度底图或地点搜索时，请参考[源码构建说明](#从源码构建)配置自己的密钥。
+
 <img src="app/src/main/res/drawable-nodpi/app_icon_photo.jpg" alt="身随意动应用图标" width="84">
 
 身随意动是一个 Android 地图与路线回放工具，可在开发设备上设置模拟位置、绘制路线，并观察播放进度。项目基于 [GoGoGo](https://github.com/ZCShou/GoGoGo)，使用 Java 和百度地图 Android SDK。
