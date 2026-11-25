@@ -26,9 +26,8 @@ public class FragmentSettings extends PreferenceFragmentCompat {
     @Override
     public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
         setPreferencesFromResource(R.xml.preferences_user, rootKey);
-        findPreference("setting_developer_options").setOnPreferenceClickListener(preference -> {
-            try { startActivity(new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)); }
-            catch (android.content.ActivityNotFoundException e) { GoUtils.DisplayToast(requireContext(), "未找到开发者选项，请从系统设置打开"); }
+        findPreference("setting_permission_setup").setOnPreferenceClickListener(preference -> {
+            startActivity(new Intent(requireContext(), PermissionSetupActivity.class));
             return true;
         });
         findPreference("setting_primary_color").setOnPreferenceClickListener(preference -> {

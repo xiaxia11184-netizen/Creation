@@ -5,7 +5,6 @@ import android.annotation.SuppressLint;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.content.pm.PackageManager;
 import android.os.Bundle;
 import android.text.Spannable;
 import android.text.SpannableStringBuilder;
@@ -101,14 +100,10 @@ public class WelcomeActivity extends AppCompatActivity {
         super.onDestroy();
     }
 
-    private boolean hasLocationPermission() {
-        return checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-                || checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
-    }
     private void maybeEnter() {
         if (!resumed || navigating || !animationComplete || isFinishing() || isDestroyed()) return;
         if (!Boolean.TRUE.equals(mAgreement) || !Boolean.TRUE.equals(mPrivacy)) return;
-        if (!hasLocationPermission()) {
+        if (!GoUtils.hasLocationPermission(this)) {
             if (!permissionAsked) {
                 permissionAsked = true;
                 requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,

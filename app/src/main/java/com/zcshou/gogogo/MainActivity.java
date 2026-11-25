@@ -1297,6 +1297,10 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
     }
 
     private void doGoLocation(View v) {
+        if (!isMockServStart && !PermissionSetupActivity.isReady(this)) {
+            startActivity(new Intent(this, PermissionSetupActivity.class));
+            return;
+        }
         if (!GoUtils.isNetworkAvailable(this)) {
             GoUtils.DisplayToast(this, getResources().getString(R.string.app_error_network));
             return;
@@ -1331,30 +1335,19 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
                     GoUtils.showDisableWifiDialog(MainActivity.this);
                 }
             }
+        } else if (mMarkLatLngMap == null) {
+            Snackbar.make(v, "请先点击地图位置或者搜索位置", Snackbar.LENGTH_LONG).show();
         } else {
-            if (!GoUtils.isAllowMockLocation(this)) {
-                GoUtils.showEnableMockLocationDialog(this);
-                XLog.e("无模拟位置权限!");
-            } else {
-                if (mMarkLatLngMap == null) {
-                    Snackbar.make(v, "请先点击地图位置或者搜索位置", Snackbar.LENGTH_LONG)
-                            .setAction("Action", null).show();
-                } else {
-                    startGoLocation();
-                    mButtonStart.setImageResource(R.drawable.ic_fly);
-                    Snackbar.make(v, "模拟位置已启动", Snackbar.LENGTH_LONG)
-                            .setAction("Action", null).show();
+            startGoLocation();
+            mButtonStart.setImageResource(R.drawable.ic_fly);
+            Snackbar.make(v, "模拟位置已启动", Snackbar.LENGTH_LONG).show();
 
-                    recordCurrentLocation(mMarkLatLngMap.longitude, mMarkLatLngMap.latitude);
-                    mBaiduMap.clear();
-                    if (positionControls != null) positionControls.mapCleared();
-                    mMarkLatLngMap = null;
+            recordCurrentLocation(mMarkLatLngMap.longitude, mMarkLatLngMap.latitude);
+            mBaiduMap.clear();
+            if (positionControls != null) positionControls.mapCleared();
+            mMarkLatLngMap = null;
 
-                    if (GoUtils.isWifiEnabled(MainActivity.this)) {
-                        GoUtils.showDisableWifiDialog(MainActivity.this);
-                    }
-                }
-            }
+            if (GoUtils.isWifiEnabled(this)) GoUtils.showDisableWifiDialog(this);
         }
     }
 

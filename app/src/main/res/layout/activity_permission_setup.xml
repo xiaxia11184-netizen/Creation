@@ -1,0 +1,46 @@
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="24dp">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="定位设置进度"
+            style="@style/UiHeading" />
+
+        <TextView
+            android:id="@+id/permission_setup_checklist"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:lineSpacingExtra="6dp"
+            android:textColor="#172B3A"
+            android:textSize="18sp"
+            android:accessibilityLiveRegion="polite" />
+
+        <TextView
+            android:id="@+id/permission_setup_instruction"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:lineSpacingExtra="5dp"
+            android:textColor="#334155"
+            android:textSize="18sp" />
+
+        <Button
+            android:id="@+id/permission_setup_next"
+            style="@style/UiAction"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:minHeight="56dp"
+            android:textSize="18sp" />
+    </LinearLayout>
+</ScrollView>

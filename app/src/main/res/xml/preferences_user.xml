@@ -1,8 +1,8 @@
 <PreferenceScreen xmlns:app="http://schemas.android.com/apk/res-auto"
     app:iconSpaceReserved="false">
     <PreferenceCategory app:title="定位" app:iconSpaceReserved="false">
-        <Preference app:key="setting_developer_options" app:title="设置模拟定位权限"
-            app:summary="打开系统开发者选项，选择本应用作为模拟位置应用"
+        <Preference app:key="setting_permission_setup" app:title="一键授权"
+            app:summary="检查定位权限并打开下一项设置"
             app:iconSpaceReserved="false"/>
         <SwitchPreferenceCompat app:key="setting_floating_controls"
             app:title="@string/setting_floating_controls"
